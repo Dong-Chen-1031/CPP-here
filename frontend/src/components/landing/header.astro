@@ -2,7 +2,8 @@
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SiGithub } from "@icons-pack/react-simple-icons";
-import { CodeIcon, NewspaperIcon } from "@lucide/astro";
+import Logo from "@/components/Logo.astro";
+import { NewspaperIcon } from "@lucide/astro";
 import { PUBLIC_GITHUB_LINK } from "astro:env/client";
 import { findLocale, LOCALES, localePath } from "@/lib/locales";
 import { blogPath } from "@/lib/blog";
@@ -27,7 +28,7 @@ const languages = LOCALES.map((l) => ({
 
 <header class="landing-bar w-full fixed top-0 h-16 py-4 px-5 border-b border-border flex items-center bg-background/50 backdrop-blur-md z-100">
     <a href={localePath(lang, "/")} class="flex items-center">
-        <CodeIcon class="size-5 shrink-0" />
+        <Logo class="h-3.5 shrink-0" />
         <p class="ml-2 font-bold text-md tracking-normal whitespace-nowrap max-[22rem]:sr-only">
             C++ Here
         </p>

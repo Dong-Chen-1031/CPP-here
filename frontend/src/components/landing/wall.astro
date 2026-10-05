@@ -1,6 +1,7 @@
 ---
 import { Image } from "astro:assets";
-import { ArrowRightIcon, CodeIcon } from "@lucide/astro";
+import { ArrowRightIcon } from "@lucide/astro";
+import Logo from "@/components/Logo.astro";
 import { SiCrowdin, SiGithub } from "@icons-pack/react-simple-icons";
 import { PUBLIC_GITHUB_LINK } from "astro:env/client";
 import Hr from "@/components/landing/hr.astro";
@@ -198,7 +199,7 @@ const link =
 
                     {tile.id === "platforms" && (
                         <div class="orbit relative m-auto size-60 max-w-full">
-                            <CodeIcon class="absolute inset-0 m-auto size-10" />
+                            <Logo class="absolute inset-0 m-auto h-7" />
                             <div class="orbit-ring absolute inset-0">
                                 {logos.map((logo, i) => (
                                     <div
