@@ -1,0 +1,440 @@
+diff --git a/clang-tools-extra/CMakeLists.txt b/clang-tools-extra/CMakeLists.txt
+index 6b6f2b1ca..693507f12 100644
+--- a/clang-tools-extra/CMakeLists.txt
++++ b/clang-tools-extra/CMakeLists.txt
+@@ -35,9 +35,10 @@ if( CLANG_TOOLS_EXTRA_INCLUDE_DOCS )
+   add_subdirectory(docs)
+ endif()
+ 
+-# clangd has its own CMake tree. It requires threads.
++# clangd has its own CMake tree. It normally requires threads, but on WASI it
++# can run single-threaded with -sync (see tool/ClangdMain.cpp).
+ CMAKE_DEPENDENT_OPTION(CLANG_ENABLE_CLANGD "Build clangd language server" ON
+-                       "LLVM_ENABLE_THREADS" OFF)
++                       "LLVM_ENABLE_THREADS OR WASI" OFF)
+ if (CLANG_ENABLE_CLANGD)
+   add_subdirectory(clangd)
+ endif()
+diff --git a/clang-tools-extra/clangd/CMakeLists.txt b/clang-tools-extra/clangd/CMakeLists.txt
+index a1e9da41b..75de3ea8d 100644
+--- a/clang-tools-extra/clangd/CMakeLists.txt
++++ b/clang-tools-extra/clangd/CMakeLists.txt
+@@ -19,6 +19,12 @@ if (NOT DEFINED CLANGD_BUILD_XPC)
+ endif ()
+ 
+ # This involves generating and compiling large source files, which can run into toolchain limitations.
++if (WASI)
++  # wasm-ld links some of clangd's virtual functions to traps when they are
++  # built for ThinLTO (signature mismatch stubs), so build clangd without LTO.
++  add_compile_options(-fno-lto)
++endif()
++
+ option(CLANGD_DECISION_FOREST "Enable decision forest model for ranking code completion items" ON)
+ option(CLANGD_MALLOC_TRIM "Call malloc_trim(3) periodically in Clangd. (only takes effect when using glibc)" ON)
+ # -DCLANG_TIDY_CHECKS=Off avoids a dependency on clang-tidy, reducing rebuilds.
+diff --git a/clang-tools-extra/clangd/GlobalCompilationDatabase.cpp b/clang-tools-extra/clangd/GlobalCompilationDatabase.cpp
+index 7c0eb9651..bacc23664 100644
+--- a/clang-tools-extra/clangd/GlobalCompilationDatabase.cpp
++++ b/clang-tools-extra/clangd/GlobalCompilationDatabase.cpp
+@@ -7,6 +7,7 @@
+ //===----------------------------------------------------------------------===//
+ 
+ #include "GlobalCompilationDatabase.h"
++#include "llvm/Config/llvm-config.h"
+ #include "Config.h"
+ #include "FS.h"
+ #include "ProjectModules.h"
+@@ -482,7 +483,9 @@ class DirectoryBasedGlobalCompilationDatabase::BroadcastThread {
+   };
+   std::deque<Task> Queue;
+   std::optional<Task> ActiveTask;
++#if LLVM_ENABLE_THREADS
+   std::thread Thread; // Must be last member.
++#endif
+ 
+   // Thread body: this is just the basic queue procesing boilerplate.
+   void run() {
+@@ -517,9 +520,18 @@ class DirectoryBasedGlobalCompilationDatabase::BroadcastThread {
+ 
+ public:
+   BroadcastThread(DirectoryBasedGlobalCompilationDatabase &Parent)
++#if LLVM_ENABLE_THREADS
+       : Parent(Parent), Thread([this] { run(); }) {}
++#else
++      : Parent(Parent) {}
++#endif
+ 
+   void enqueue(CDBLookupResult Lookup) {
++#if !LLVM_ENABLE_THREADS
++    // No threads (WASI): broadcast inline.
++    process(Lookup);
++    return;
++#endif
+     {
+       assert(!Lookup.PI.SourceRoot.empty());
+       std::lock_guard<std::mutex> Lock(Mu);
+@@ -544,7 +556,9 @@ public:
+       ShouldStop.store(true, std::memory_order_release);
+     }
+     CV.notify_all();
++#if LLVM_ENABLE_THREADS
+     Thread.join();
++#endif
+   }
+ };
+ 
+diff --git a/clang-tools-extra/clangd/support/Threading.cpp b/clang-tools-extra/clangd/support/Threading.cpp
+index f42db89b4..e879ee4f4 100644
+--- a/clang-tools-extra/clangd/support/Threading.cpp
++++ b/clang-tools-extra/clangd/support/Threading.cpp
+@@ -107,7 +107,9 @@ void AsyncTaskRunner::runAsync(const llvm::Twine &Name,
+   llvm::thread Thread(
+       /*clang::DesiredStackSize*/ std::optional<unsigned>(8 << 20),
+       std::move(Task));
++#if LLVM_ENABLE_THREADS
+   Thread.detach();
++#endif
+ }
+ 
+ Deadline timeoutSeconds(std::optional<double> Seconds) {
+diff --git a/clang-tools-extra/clangd/support/Threading.h b/clang-tools-extra/clangd/support/Threading.h
+index 78ab54101..1f8ba6fd1 100644
+--- a/clang-tools-extra/clangd/support/Threading.h
++++ b/clang-tools-extra/clangd/support/Threading.h
+@@ -11,6 +11,7 @@
+ 
+ #include "support/Context.h"
+ #include "llvm/ADT/FunctionExtras.h"
++#include "llvm/Config/llvm-config.h"
+ #include "llvm/ADT/Twine.h"
+ #include <atomic>
+ #include <cassert>
+@@ -126,7 +127,13 @@ private:
+ template <typename T>
+ std::future<T> runAsync(llvm::unique_function<T()> Action) {
+   return std::async(
++#if LLVM_ENABLE_THREADS
+       std::launch::async,
++#else
++      // Without threads std::async(std::launch::async) aborts (it would throw
++      // std::system_error); run the task when its result is asked for.
++      std::launch::deferred,
++#endif
+       [](llvm::unique_function<T()> &&Action, Context Ctx) {
+         WithContext WithCtx(std::move(Ctx));
+         return Action();
+diff --git a/clang-tools-extra/clangd/tool/CMakeLists.txt b/clang-tools-extra/clangd/tool/CMakeLists.txt
+index 850a82833..5ab44360f 100644
+--- a/clang-tools-extra/clangd/tool/CMakeLists.txt
++++ b/clang-tools-extra/clangd/tool/CMakeLists.txt
+@@ -58,3 +58,10 @@ target_link_libraries(clangd
+   clangDaemon
+   clangdSupport
+   )
++
++if (WASI)
++  # Run as a reactor: the host drives clangd one LSP message at a time through
++  # the exports in ClangdToolMain.cpp and ClangdMain.cpp, so no thread, no
++  # blocking stdin, no SharedArrayBuffer and no JSPI are needed.
++  target_link_options(clangd PRIVATE -mexec-model=reactor)
++endif()
+diff --git a/clang-tools-extra/clangd/tool/ClangdMain.cpp b/clang-tools-extra/clangd/tool/ClangdMain.cpp
+index f287439f1..5e8bc9f37 100644
+--- a/clang-tools-extra/clangd/tool/ClangdMain.cpp
++++ b/clang-tools-extra/clangd/tool/ClangdMain.cpp
+@@ -24,6 +24,7 @@
+ #include "index/Merge.h"
+ #include "index/ProjectAware.h"
+ #include "index/remote/Client.h"
++#include "support/Cancellation.h"
+ #include "support/Path.h"
+ #include "support/Shutdown.h"
+ #include "support/ThreadCrashReporter.h"
+@@ -745,6 +746,133 @@ enum class ErrorResultCode : int {
+   CheckFailed = 3
+ };
+ 
++#ifdef __wasi__
++// On WASI clangd runs as a "reactor": clangdMain() sets the server up and
++// returns, and the host then feeds it one LSP message at a time through the
++// exported clangd_handle(). Objects the server refers to must outlive
++// clangdMain(), so they are function-local statics there.
++#define CLANGD_WASI_KEEP static
++#else
++#define CLANGD_WASI_KEEP
++#endif
++
++#ifdef __wasi__
++namespace {
++// A transport that does not own a loop. loop() only records the handler; the
++// host calls clangd_handle() for every incoming message, and the replies and
++// notifications that clangd produces while handling it are collected in
++// Outbox, one JSON message per line.
++class WasiReactorTransport : public Transport {
++public:
++  void notify(llvm::StringRef Method, llvm::json::Value Params) override {
++    send(llvm::json::Object{
++        {"jsonrpc", "2.0"}, {"method", Method}, {"params", std::move(Params)}});
++  }
++  void call(llvm::StringRef Method, llvm::json::Value Params,
++            llvm::json::Value ID) override {
++    send(llvm::json::Object{{"jsonrpc", "2.0"},
++                            {"id", std::move(ID)},
++                            {"method", Method},
++                            {"params", std::move(Params)}});
++  }
++  void reply(llvm::json::Value ID,
++             llvm::Expected<llvm::json::Value> Result) override {
++    if (Result) {
++      send(llvm::json::Object{{"jsonrpc", "2.0"},
++                              {"id", std::move(ID)},
++                              {"result", std::move(*Result)}});
++      return;
++    }
++    std::string Message;
++    ErrorCode Code = ErrorCode::UnknownErrorCode;
++    if (llvm::Error Unhandled = llvm::handleErrors(
++            Result.takeError(),
++            [&](const CancelledError &C) -> llvm::Error {
++              Code = C.Reason == static_cast<int>(ErrorCode::ContentModified)
++                         ? ErrorCode::ContentModified
++                         : ErrorCode::RequestCancelled;
++              Message = "Request cancelled";
++              return llvm::Error::success();
++            },
++            [&](const LSPError &L) -> llvm::Error {
++              Message = L.Message;
++              Code = L.Code;
++              return llvm::Error::success();
++            }))
++      Message = llvm::toString(std::move(Unhandled));
++    send(llvm::json::Object{
++        {"jsonrpc", "2.0"},
++        {"id", std::move(ID)},
++        {"error", llvm::json::Object{{"message", std::move(Message)},
++                                     {"code", int64_t(Code)}}}});
++  }
++  llvm::Error loop(MessageHandler &H) override {
++    Handler = &H;
++    return llvm::Error::success();
++  }
++
++  // Returns false after the "exit" notification.
++  bool handle(llvm::StringRef JSON) {
++    if (!Handler || Exited)
++      return false;
++    auto Doc = llvm::json::parse(JSON);
++    if (!Doc) {
++      elog("JSON parse error: {0}", llvm::toString(Doc.takeError()));
++      return true;
++    }
++    vlog("<<< {0}\n", *Doc);
++    auto *Object = Doc->getAsObject();
++    if (!Object)
++      return true;
++    std::optional<llvm::json::Value> ID;
++    if (auto *I = Object->get("id"))
++      ID = std::move(*I);
++    auto Method = Object->getString("method");
++    bool KeepGoing;
++    if (!Method) {
++      if (!ID)
++        return true;
++      if (auto *Err = Object->getObject("error"))
++        KeepGoing = Handler->onReply(
++            std::move(*ID),
++            llvm::make_error<LSPError>(
++                Err->getString("message").value_or("Unspecified error").str(),
++                ErrorCode(Err->getInteger("code").value_or(0))));
++      else {
++        llvm::json::Value Result = nullptr;
++        if (auto *R = Object->get("result"))
++          Result = std::move(*R);
++        KeepGoing = Handler->onReply(std::move(*ID), std::move(Result));
++      }
++    } else {
++      llvm::json::Value Params = nullptr;
++      if (auto *P = Object->get("params"))
++        Params = std::move(*P);
++      KeepGoing = ID ? Handler->onCall(*Method, std::move(Params), std::move(*ID))
++                     : Handler->onNotify(*Method, std::move(Params));
++    }
++    if (!KeepGoing)
++      Exited = true;
++    return KeepGoing;
++  }
++
++  std::string Outbox;
++
++private:
++  void send(llvm::json::Value Message) {
++    vlog(">>> {0}\n", Message);
++    llvm::raw_string_ostream OS(Outbox);
++    OS << Message << '\n';
++  }
++
++  MessageHandler *Handler = nullptr;
++  bool Exited = false;
++};
++
++WasiReactorTransport *TheWasiReactor = nullptr;
++} // namespace
++#endif
++
+ int clangdMain(int argc, char *argv[]) {
+   // Clang could run on the main thread. e.g., when the flag '-check' or '-sync'
+   // is enabled.
+@@ -874,8 +1002,8 @@ clangd accepts flags on the commandline, and in the CLANGD_FLAGS environment var
+   // Use buffered stream to stderr (we still flush each log message). Unbuffered
+   // stream can cause significant (non-deterministic) latency for the logger.
+   llvm::errs().SetBuffered();
+-  StreamLogger Logger(llvm::errs(), LogLevel);
+-  LoggingSession LoggingSession(Logger);
++  CLANGD_WASI_KEEP StreamLogger Logger(llvm::errs(), LogLevel);
++  CLANGD_WASI_KEEP LoggingSession LoggingSession(Logger);
+   // Write some initial logs before we start doing any real work.
+   log("{0}", versionString());
+   log("Features: {0}", featureString());
+@@ -926,7 +1054,7 @@ clangd accepts flags on the commandline, and in the CLANGD_FLAGS environment var
+   Opts.BackgroundIndexPriority = BackgroundIndexPriority;
+   Opts.ReferencesLimit = ReferencesLimit;
+   Opts.Rename.LimitFiles = RenameFileLimit;
+-  auto PAI = createProjectAwareIndex(
++  CLANGD_WASI_KEEP auto PAI = createProjectAwareIndex(
+       [SupportContainedRefs = Opts.EnableOutgoingCalls](
+           const Config::ExternalIndexSpec &External, AsyncTaskRunner *Tasks) {
+         return loadExternalIndex(External, Tasks, SupportContainedRefs);
+@@ -953,9 +1081,9 @@ clangd accepts flags on the commandline, and in the CLANGD_FLAGS environment var
+   // external decls, since currently the index doesn't support C++20 modules.
+   Opts.CodeComplete.ForceLoadPreamble = ExperimentalModulesSupport;
+ 
+-  RealThreadsafeFS TFS;
+-  std::vector<std::unique_ptr<config::Provider>> ProviderStack;
+-  std::unique_ptr<config::Provider> Config;
++  CLANGD_WASI_KEEP RealThreadsafeFS TFS;
++  CLANGD_WASI_KEEP std::vector<std::unique_ptr<config::Provider>> ProviderStack;
++  CLANGD_WASI_KEEP std::unique_ptr<config::Provider> Config;
+   if (EnableConfig) {
+     ProviderStack.push_back(
+         config::Provider::fromAncestorRelativeYAMLFiles(".clangd", TFS));
+@@ -1045,6 +1173,26 @@ clangd accepts flags on the commandline, and in the CLANGD_FLAGS environment var
+                                                 std::move(*Mappings));
+   }
+ 
++#ifdef __wasi__
++  {
++    // The server and its transport are leaked on purpose: they live for the
++    // life of the instance. run() returns at once (see WasiReactorTransport).
++    auto *Reactor = new WasiReactorTransport();
++    TheWasiReactor = Reactor;
++    std::unique_ptr<Transport> Wrapped;
++    Transport *T = Reactor;
++    if (!PathMappingsArg.empty()) {
++      Wrapped = createPathMappingTransport(
++          std::unique_ptr<Transport>(Reactor),
++          std::move(*parsePathMappings(PathMappingsArg)));
++      T = Wrapped.release();
++    }
++    auto *Server = new ClangdLSPServer(*T, TFS, Opts);
++    Server->run();
++    log("clangd is ready (WASI reactor mode)");
++    return 0;
++  }
++#endif
+   ClangdLSPServer LSPServer(*TransportLayer, TFS, Opts);
+   llvm::set_thread_name("clangd.main");
+   int ExitCode = LSPServer.run()
+@@ -1066,3 +1214,32 @@ clangd accepts flags on the commandline, and in the CLANGD_FLAGS environment var
+ 
+ } // namespace clangd
+ } // namespace clang
++
++#ifdef __wasi__
++// Host interface (see clang-tools-extra/clangd/tool/wasi/README.md).
++extern "C" {
++__attribute__((export_name("clangd_alloc"))) void *clangd_alloc(size_t Size) {
++  return malloc(Size);
++}
++__attribute__((export_name("clangd_free"))) void clangd_free(void *Ptr) {
++  free(Ptr);
++}
++// Handles one JSON-RPC message (Size bytes at Ptr, freed by this call).
++// Returns the messages clangd sent in response, one per line, as a
++// NUL-terminated string that stays valid until the next call. Returns NULL
++// after the "exit" notification.
++__attribute__((export_name("clangd_handle"))) const char *
++clangd_handle(char *Ptr, size_t Size) {
++  using namespace clang::clangd;
++  if (!TheWasiReactor) {
++    free(Ptr);
++    return nullptr;
++  }
++  TheWasiReactor->Outbox.clear();
++  bool KeepGoing = TheWasiReactor->handle(llvm::StringRef(Ptr, Size));
++  free(Ptr);
++  llvm::errs().flush();
++  return KeepGoing ? TheWasiReactor->Outbox.c_str() : nullptr;
++}
++}
++#endif
+diff --git a/clang-tools-extra/clangd/tool/ClangdToolMain.cpp b/clang-tools-extra/clangd/tool/ClangdToolMain.cpp
+index b62ff362b..947144f82 100644
+--- a/clang-tools-extra/clangd/tool/ClangdToolMain.cpp
++++ b/clang-tools-extra/clangd/tool/ClangdToolMain.cpp
+@@ -8,6 +8,27 @@
+ 
+ #include "ClangdMain.h"
+ 
++#ifdef __wasi__
++#include <cstdlib>
++#include <wasi/api.h>
++
++// clangd is linked as a WASI reactor: the host calls _initialize(), then
++// clangd_start() once with the command line in the WASI arguments, then
++// clangd_handle() for every LSP message (see ClangdMain.cpp).
++extern "C" __attribute__((export_name("clangd_start"))) int clangd_start() {
++  __wasi_size_t Argc = 0, BufSize = 0;
++  if (__wasi_args_sizes_get(&Argc, &BufSize) != 0)
++    return 1;
++  char **Argv = static_cast<char **>(calloc(Argc + 1, sizeof(char *)));
++  char *Buf = static_cast<char *>(malloc(BufSize));
++  if (__wasi_args_get(reinterpret_cast<uint8_t **>(Argv),
++                      reinterpret_cast<uint8_t *>(Buf)) != 0)
++    return 1;
++  // Argv and Buf stay allocated: llvm::cl keeps pointers into them.
++  return clang::clangd::clangdMain(static_cast<int>(Argc), Argv);
++}
++#endif
++
+ int main(int argc, char **argv) {
+   return clang::clangd::clangdMain(argc, argv);
+ }
+diff --git a/llvm/lib/Support/Signals.cpp b/llvm/lib/Support/Signals.cpp
+index 8529c7d27..e0204f887 100644
+--- a/llvm/lib/Support/Signals.cpp
++++ b/llvm/lib/Support/Signals.cpp
+@@ -360,6 +360,7 @@ bool llvm::sys::RemoveFileOnSignal(StringRef Filename, std::string *ErrMsg) {
+ }
+ void llvm::sys::DontRemoveFileOnSignal(StringRef Filename) {}
+ void llvm::sys::DisableSystemDialogsOnCrash() {}
++void llvm::sys::SetInterruptFunction(void (*IF)()) {}
+ #elif defined(LLVM_ON_UNIX)
+ #include "Unix/Signals.inc"
+ #elif defined(_WIN32)
+diff --git a/llvm/lib/Support/Threading.cpp b/llvm/lib/Support/Threading.cpp
+index 693de0e64..ebbf31340 100644
+--- a/llvm/lib/Support/Threading.cpp
++++ b/llvm/lib/Support/Threading.cpp
+@@ -36,6 +36,12 @@ void llvm::set_thread_name(const Twine &Name) {}
+ 
+ void llvm::get_thread_name(SmallVectorImpl<char> &Name) { Name.clear(); }
+ 
++#if defined(__wasi__)
++SetThreadPriorityResult llvm::set_thread_priority(ThreadPriority Priority) {
++  return SetThreadPriorityResult::FAILURE;
++}
++#endif
++
+ llvm::BitVector llvm::get_thread_affinity_mask() { return {}; }
+ 
+ unsigned llvm::ThreadPoolStrategy::compute_thread_count() const {

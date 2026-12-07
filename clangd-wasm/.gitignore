@@ -1,0 +1,7 @@
+build/
+clangd.wasm
+yowasp-pkg/
+work/
+harness/node_modules/
+harness/package-lock.json
+clangd.wasm.gz
