@@ -214,13 +214,9 @@
         "movedDescription": "請改用新網址 cpp.doong.me"
     },
     "run": {
-        "errorTitle": "錯誤",
-        "errorDescription": "發生錯誤，詳細資訊請查看輸出。",
         "runtimeErrorIn": "{{testCaseName}} 發生執行期錯誤",
         "runtimeErrorTitle": "執行期錯誤",
         "runtimeErrorDescription": "程式執行時發生錯誤，詳細資訊請查看輸出。",
-        "buildFailedTitle": "編譯失敗",
-        "buildFailedDescription": "程式碼編譯失敗，詳細資訊請查看輸出。",
         "buildFailedOutput": "編譯失敗，錯誤如下：",
         "noTestCasesTitle": "沒有測資",
         "noTestCasesDescription": "目前沒有可執行的測資，請先新增測資。",

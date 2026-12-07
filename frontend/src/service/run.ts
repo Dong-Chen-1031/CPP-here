@@ -15,6 +15,7 @@ import {
 import {
     addOutputChunk,
     clearOutputBuffer,
+    hasOutputChunks,
     outputStore,
     type OutputCase,
 } from "@/store/outputStore";
@@ -237,8 +238,6 @@ const store = getDefaultStore();
 const SINGLE_CASE_ID = "single";
 
 interface ShowErrorOptions {
-    title?: string;
-    description?: string;
     testCaseId?: string;
     testCaseName?: string;
     replaceOutput?: boolean;
@@ -266,25 +265,10 @@ function markDiagnostics(text: string) {
 export function showError(err: string, options?: ShowErrorOptions) {
     markDiagnostics(err);
 
-    const title =
-        options?.title ||
-        (options?.testCaseName
-            ? i18next.t("editor:run.runtimeErrorIn", {
-                  testCaseName: options.testCaseName,
-              })
-            : i18next.t("editor:run.errorTitle"));
-    const description =
-        options?.description || i18next.t("editor:run.errorDescription");
-
-    addAlert({
-        title,
-        description,
-        variant: "destructive",
-    });
-
     const testCaseId = options?.testCaseId ?? SINGLE_CASE_ID;
     const prev = options?.replaceOutput ? [] : store.get(outputStore);
-    const hasOutput = prev.some((o) => o.testCaseId === testCaseId);
+    // Not the store's entry: Run all adds a case before it prints anything.
+    const hasOutput = !options?.replaceOutput && hasOutputChunks(testCaseId);
     addOutputChunk(testCaseId, {
         type: "error",
         content: (hasOutput ? "\n" : "") + err,
@@ -300,9 +284,21 @@ export function showError(err: string, options?: ShowErrorOptions) {
     );
 }
 
+/** The toast for a program that failed while it ran. */
+function alertRuntimeError(testCaseName?: string) {
+    addAlert({
+        title: testCaseName
+            ? i18next.t("editor:run.runtimeErrorIn", { testCaseName })
+            : i18next.t("editor:run.runtimeErrorTitle"),
+        description: i18next.t("editor:run.runtimeErrorDescription"),
+        variant: "destructive",
+    });
+}
+
 function showLimit(
     kind: LimitKind,
     options?: Pick<ShowErrorOptions, "testCaseId" | "testCaseName">,
+    notify = true,
 ) {
     const title = i18next.t(`editor:limit.${kind}.title`);
     const description = i18next.t(`editor:limit.${kind}.description`, {
@@ -312,13 +308,16 @@ function showLimit(
                 ? MEMORY_LIMIT_MIB
                 : OUTPUT_LIMIT_BYTES / 1024 / 1024,
     });
-    showError(`${title}: ${description}`, {
-        ...options,
-        title: options?.testCaseName
-            ? `${title} (${options.testCaseName})`
-            : title,
-        description,
-    });
+    showError(`${title}: ${description}`, options);
+    // Run all alerts once; the test case panel shows each case.
+    if (notify)
+        addAlert({
+            title: options?.testCaseName
+                ? `${title} (${options.testCaseName})`
+                : title,
+            description,
+            variant: "destructive",
+        });
 }
 
 type RunSingleOptions = { code?: string; input?: string; target?: BuildTarget };
@@ -347,9 +346,11 @@ function reportUnexpected(error: unknown) {
     console.error("Run failed unexpectedly:", error);
     defaultStore.get(codeWorkersStore).forEach((worker) => worker.terminate());
     store.set(runStatusStore, "idle");
-    showError(String(error), {
+    showError(String(error));
+    addAlert({
         title: i18next.t("editor:run.unexpectedErrorTitle"),
         description: i18next.t("editor:run.unexpectedErrorDescription"),
+        variant: "destructive",
     });
 }
 
@@ -425,11 +426,7 @@ async function runSingle({ code, input, target }: RunSingleOptions) {
             i18next.t("editor:run.buildFailedOutput") +
                 "\n" +
                 buildErrorText(response.errors),
-            {
-                title: i18next.t("editor:run.buildFailedTitle"),
-                description: i18next.t("editor:run.buildFailedDescription"),
-                replaceOutput: true,
-            },
+            { replaceOutput: true },
         );
         store.set(runStatusStore, "idle");
         suggestOtherCompiler(response, (target) =>
@@ -457,10 +454,8 @@ async function runSingle({ code, input, target }: RunSingleOptions) {
         onStdout: (output) => addSingleOutput("stdout", output),
         onStderr: (output) => addSingleOutput("stderr", output),
         onError(error) {
-            showError(error, {
-                title: i18next.t("editor:run.runtimeErrorTitle"),
-                description: i18next.t("editor:run.runtimeErrorDescription"),
-            });
+            showError(error);
+            alertRuntimeError();
         },
         onLimit(kind) {
             showLimit(kind);
@@ -551,11 +546,7 @@ async function runAll({
             i18next.t("editor:run.buildFailedOutput") +
                 "\n" +
                 buildErrorText(response.errors),
-            {
-                title: i18next.t("editor:run.buildFailedTitle"),
-                description: i18next.t("editor:run.buildFailedDescription"),
-                replaceOutput: true,
-            },
+            { replaceOutput: true },
         );
         store.set(runStatusStore, "idle");
         suggestOtherCompiler(response, (target) =>
@@ -591,6 +582,7 @@ async function runAll({
             prev,
         ),
     );
+    let limitAlerted = false;
     const startNext = () => {
         const testCase = queue.shift();
         if (!testCase) return;
@@ -628,10 +620,12 @@ async function runAll({
             onError(error) {
                 failed = true;
                 showError(error, caseInfo);
+                alertRuntimeError(testCase.name);
             },
             onLimit(kind) {
                 failed = true;
-                showLimit(kind, caseInfo);
+                showLimit(kind, caseInfo, !limitAlerted);
+                limitAlerted = true;
             },
             onExit() {
                 if (!failed) {

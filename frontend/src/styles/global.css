@@ -54,44 +54,30 @@ html {
     background: transparent;
 }
 
-.cm-error-highlight-error {
+/* A line with a compile error: the whole line, edge to edge. */
+.cm-error-line-error {
     --cm-error-accent-bg: oklch(0.704 0.191 22.216 / 0.15);
 }
 
-.cm-error-highlight-warning {
+.cm-error-line-warning {
     --cm-error-accent-bg: oklch(0.74 0.16 82 / 0.15);
 }
 
-.cm-error-highlight-info {
+.cm-error-line-info {
     --cm-error-accent-bg: oklch(0.68 0.15 244 / 0.15);
 }
 
-.cm-error-highlight-error,
-.cm-error-highlight-warning,
-.cm-error-highlight-info {
-    background-color: transparent;
-
-    border-radius: 2px;
-    padding: 0 1px;
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
-
-    animation: cm-error-highlight-fadein 0.2s ease-out forwards;
+.cm-editor .cm-line.cm-error-line-error,
+.cm-editor .cm-line.cm-error-line-warning,
+.cm-editor .cm-line.cm-error-line-info {
+    background-color: var(--cm-error-accent-bg);
+    animation: cm-error-line-fadein 0.2s ease-out;
 }
 
-@keyframes cm-error-highlight-fadein {
+@keyframes cm-error-line-fadein {
     from {
         background-color: transparent;
     }
-    to {
-        background-color: var(--cm-error-accent-bg);
-    }
-}
-
-.cm-editor .cm-error-highlight-error.cm-selectionMatch,
-.cm-editor .cm-error-highlight-warning.cm-selectionMatch,
-.cm-editor .cm-error-highlight-info.cm-selectionMatch {
-    background-color: var(--cm-error-accent-bg);
 }
 
 @property --loading-angle {

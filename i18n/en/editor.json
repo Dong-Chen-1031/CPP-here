@@ -217,13 +217,9 @@
         "movedDescription": "Please use the new url cpp.doong.me"
     },
     "run": {
-        "errorTitle": "Error",
-        "errorDescription": "An error occurred. Please check output for details.",
         "runtimeErrorIn": "Runtime Error in {{testCaseName}}",
         "runtimeErrorTitle": "Runtime Error",
         "runtimeErrorDescription": "An error occurred during code execution. Please check output for details.",
-        "buildFailedTitle": "Compilation Failed",
-        "buildFailedDescription": "Failed to compile the code. Please check output for details.",
         "buildFailedOutput": "Compilation failed with errors:",
         "noTestCasesTitle": "No Test Cases",
         "noTestCasesDescription": "There are no test cases to run. Please add some test cases first.",

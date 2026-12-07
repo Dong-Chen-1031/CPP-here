@@ -184,7 +184,9 @@ export default function TestCasePanel({
                         </span>
                     </Button>
                 </div>
-                <div className="mt-4 overflow-y-auto h-[calc(100%-2rem)]">
+                {/* Room for the rows' ring-1, which the scroll container
+                    would clip; the negative margin offsets it. */}
+                <div className="mt-4 overflow-y-auto h-[calc(100%-2rem)] -mx-px px-px py-px">
                     {testCases.length === 0 ? (
                         <p className="text-sm text-muted-foreground pl-2">
                             {t("testCase.noTestCase")}
