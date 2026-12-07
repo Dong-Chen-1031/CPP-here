@@ -54,6 +54,14 @@ export const compilerModeStore = atom(
         set(compilerChoiceStore, mode),
 );
 
+/** Errors and completions as you type (service/languageService.ts). */
+export const languageFeaturesStore = atomWithStorage<boolean>(
+    "languageFeatures",
+    true,
+    undefined,
+    { getOnInit: true },
+);
+
 export const defCodeStore = atomWithStorage<string>(
     "defCode",
     `#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello C++ Here";\n    return 0;\n}`,
@@ -66,10 +74,12 @@ export function useResetSettingsAtoms() {
     const resetEditorTabSize = useResetAtom(editorTabSizeStore);
     const resetTimeLimit = useResetAtom(timeLimitStore);
     const resetCompilerMode = useResetAtom(compilerModeStore);
+    const resetLanguageFeatures = useResetAtom(languageFeaturesStore);
 
     return () => {
         resetTimeLimit();
         resetCompilerMode();
+        resetLanguageFeatures();
         resetEditorTabSize();
         resetEditorFontSize();
         resetDefCode();

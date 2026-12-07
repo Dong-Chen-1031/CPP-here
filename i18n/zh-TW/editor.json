@@ -203,6 +203,9 @@
             "downloading": "下載中：{{progress}}%。",
             "downloaded": "已下載。"
         },
+        "languageFeatures": "即時錯誤與補全",
+        "languageFeaturesDesc": "在你打字時檢查程式碼並提供補全，使用這台裝置上的 clangd（下載瀏覽器內編譯器後，會再下載約 9 MB），不會傳送到我們的伺服器。",
+        "languageFeaturesNeedsCompiler": "下載瀏覽器內編譯器後啟用。",
         "moreInfo": "更多資訊"
     },
     "resize": {

@@ -55,7 +55,7 @@ function capture(event: string, properties: Record<string, unknown>) {
         window.posthog?.capture(event, properties);
 }
 
-function toolchainBase() {
+export function toolchainBase() {
     return new URL(
         import.meta.env.BASE_URL + "toolchain/" + TOOLCHAIN_ID + "/",
         location.origin,

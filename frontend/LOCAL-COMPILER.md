@@ -200,6 +200,95 @@ The first build of a page (`node test/browser/warmup.mjs`, median of 5):
 | `<bits/stdc++.h>`, before                    | 1993              | 1636              | 854             |
 | `<bits/stdc++.h>`, now                       | 1587              | 1121              | 613             |
 
+## Errors and completions as you type
+
+Once the compiler is downloaded, the editor checks the code as it is typed
+with clangd (see "clangd" below), in a worker of its own
+(`src/compiler/clangd.worker.ts`), so that it never holds up a build. The
+worker speaks the Language Server Protocol (JSON-RPC strings over
+`postMessage`) to
+[`@codemirror/lsp-client`](https://www.npmjs.com/package/@codemirror/lsp-client),
+which the editor uses for diagnostics, completion, signature help, hover, go
+to definition (F12), references (Shift-F12) and rename (F2).
+
+It runs (`src/service/languageService.ts`) when the site was built with a
+`clangd.wasm`, the in-browser compiler is available, the PostHog flag
+`editor-language-service` is on (or flags were never reported, or privacy
+mode), the setting "Errors and Completions" is on (default), the compiler is
+downloaded, and the device passes Auto mode's test (4+ cores, 4+ GB). A worker
+that fails is not started again that session
+(`editor_language_service_failed`). Without a `clangd.wasm` there is none, and
+the editor offers only its keyword completions.
+
+An earlier version ran the compiler's own clang for this
+(`-fsyntax-only` and `-code-completion-at`, parsing their output); clangd
+replaced it, being faster after an edit (35-85 ms against 200-300 ms) and
+adding hover, go to definition, references and rename.
+
+## clangd
+
+The site is built with a `clangd.wasm` (`../clangd-wasm/`, built by
+`build.sh` or downloaded from the `clangd.wasm` workflow's artifact), which
+`src/compiler/clangd.worker.ts` runs.
+
+Deploys (`.github/workflows/deploy-frontend.yml`) take the `clangd.wasm` that
+`clangd-wasm.yml` built from the same `build.sh` and `clangd-wasi.patch`: from
+its cache, else from its artifact (`clangd-wasm-<hash>`, kept 90 days). While
+none exists, as in the hours after either file changes, the newest older
+build is used (from the cache or the artifacts), with a warning; a successful
+build on main then deploys again. Without any, a preview deploys without
+clangd, and production fails.
+
+clangd is built for WASI as a single-threaded "reactor": each LSP message is
+one call into the module (`clangd_handle`), which returns what clangd sends
+back, so it needs no threads, SharedArrayBuffer, JSPI or cross-origin
+isolation. It parses with the compiler's own headers (`llvm-resources.tar`,
+from the toolchain's Cache Storage) and the build's flags; a `/.clangd` turns
+off include-cleaner warnings and header insertion. `cppHere/setStandard`
+becomes a compile command for `/main.cpp`.
+
+`scripts/clangd.mjs` (part of `npm run toolchain` and the builds) copies it to
+`public/clangd/<id>/clangd.wasm.gz.bin`, 8.9 MiB, and defines `CLANGD_ID`;
+without one, `CLANGD_ID` is empty and there is no language service. Privacy
+mode does not change it (it all runs on the device). It is downloaded once,
+into the toolchain's Cache Storage, after the compiler; with the browser's
+data saver on, only one already there is used. A new `CLANGD_ID` deletes the
+old file. The setting "Errors and Completions" turns it off.
+
+Headless Chromium, 4 cores (`node test/browser/clangd.mjs [chromium|webkit]`):
+
+| Step                                                           | ms    |
+| -------------------------------------------------------------- | ----- |
+| Loading clangd (headers cached)                                | 370   |
+| First diagnostics, five headers (the preamble)                 | 2465  |
+| Diagnostics after an edit (includes the client's 500 ms delay) | 560   |
+| Completion after `v.`                                          | 50    |
+| Hover                                                          | 13    |
+| Go to definition                                               | 1     |
+| bits/stdc++.h, first diagnostics                               | 4040  |
+| A keystroke with completion while typing                       | 32-53 |
+| Diagnostics after typing stops                                 | 300   |
+
+clangd is single-threaded: while it builds a preamble (a new `#include`),
+other requests wait. The worker drops requests the client cancelled in the
+meantime.
+
+While the user types, diagnostics wait. clangd -sync builds the AST for
+diagnostics on every `didChange` (35-85 ms), and the client sends one before
+every completion request; so the worker sends those with clangd's
+`wantDiagnostics: false` (4 ms), and once clangd has been idle for 250 ms an
+empty `didChange` with `wantDiagnostics: true` brings the latest text's.
+
+Completions are re-sorted for contest code (`src/compiler/clangdRanking.ts`):
+`cin` and `cout` first, then each item's clangd score multiplied by how often
+contest code uses its name (`push_back`, `size`, `sort` up; reserved `_`
+names, C library macros such as `ARG_MAX`, `atomic_*` and namespaces other
+than `std` down). clangd sends its best 500 (`--limit-results`, with
+overloads bundled into one item), since its own best 100 for `c` or `p` are
+mostly C library macros; the worker passes on the best 150. CodeMirror still
+ranks by how well the typed text matches first, and by this order among
+equal matches.
+
 ## Offline
 
 Once the compiler is downloaded, the editor opens, compiles and runs without a
@@ -286,6 +375,7 @@ node test/browser/build.mjs && node test/browser/bundled.mjs
 node test/browser/integration.mjs   # run flows, asserts no /api/build request
 node test/browser/warmup.mjs        # first build with and without a warm-up
 node test/browser/speed.mjs         # build times in a warmed-up worker
+node test/browser/clangd.mjs        # the language service, with a clangd.wasm
 npx astro sync && npx wrangler types && npx tsc --noEmit
 ```
 

@@ -206,6 +206,9 @@
             "downloading": "Downloading: {{progress}}%.",
             "downloaded": "Downloaded."
         },
+        "languageFeatures": "Errors and Completions",
+        "languageFeaturesDesc": "Checks your code and suggests completions as you type, with clangd on this device (a further 9 MB download after the in-browser compiler). Nothing is sent to our servers.",
+        "languageFeaturesNeedsCompiler": "Works once the in-browser compiler is downloaded.",
         "moreInfo": "More info"
     },
     "resize": {

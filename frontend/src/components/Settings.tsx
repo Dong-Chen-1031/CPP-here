@@ -19,6 +19,7 @@ import {
     defCodeStore,
     editorFontSizeStore,
     editorTabSizeStore,
+    languageFeaturesStore,
     timeLimitStore,
     useResetSettingsAtoms,
     COMPILER_MODES,
@@ -79,6 +80,7 @@ import {
     NOT_DOWNLOADED,
     browserCompilerProgressStore,
 } from "@/service/browserBuild";
+import { languageServiceAvailableStore } from "@/service/languageService";
 
 interface SettingsProps {
     allLangs: Record<string, string>;
@@ -336,6 +338,12 @@ export function Settings({ allLangs }: SettingsProps) {
     const [compilerMode, setCompilerMode] = useAtom(compilerModeStore);
     const downloadProgress = useAtomValue(browserCompilerProgressStore);
     const compilerAvailable = useAtomValue(browserCompilerAvailableStore);
+    const languageServiceAvailable = useAtomValue(
+        languageServiceAvailableStore,
+    );
+    const [languageFeatures, setLanguageFeatures] = useAtom(
+        languageFeaturesStore,
+    );
     const store = useStore();
     const resetSettingsAtoms = useResetSettingsAtoms();
     const [resetTimes, setResetTimes] = useState(0);
@@ -499,6 +507,32 @@ export function Settings({ allLangs }: SettingsProps) {
                                   </SelectGroup>
                               </SelectContent>
                           </Select>
+                      ),
+                  },
+              ]
+            : []),
+        ...(languageServiceAvailable
+            ? [
+                  {
+                      type: "Custom" as const,
+                      label: t("settings.languageFeatures"),
+                      description:
+                          downloadProgress === DOWNLOADED
+                              ? undefined
+                              : t("settings.languageFeaturesNeedsCompiler"),
+                      hoverDetail: <p>{t("settings.languageFeaturesDesc")}</p>,
+                      render: () => (
+                          <Switch
+                              checked={languageFeatures}
+                              onCheckedChange={(on: boolean) => {
+                                  setLanguageFeatures(on);
+                                  window.posthog?.capture(
+                                      "settings_language_features_changed",
+                                      { enabled: on },
+                                  );
+                              }}
+                              aria-label={t("settings.languageFeatures")}
+                          />
                       ),
                   },
               ]

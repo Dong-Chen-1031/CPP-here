@@ -47,6 +47,15 @@ export async function deleteOldToolchains() {
             await caches.delete(name);
 }
 
+/** Drops clangd.wasm files (public/clangd/<id>/) other than `current`. */
+export async function deleteOldClangd(current: string) {
+    const cache = await openToolchainCache();
+    if (!cache) return;
+    for (const request of await cache.keys())
+        if (request.url.includes("/clangd/") && request.url !== current)
+            await cache.delete(request);
+}
+
 /** Fetches a toolchain file from the cache, storing it there on a miss. */
 export async function fetchToolchainFile(url: string): Promise<Response> {
     const cache = await openToolchainCache();

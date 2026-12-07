@@ -150,7 +150,7 @@ interface NavigatorHints {
 }
 
 /** Clang in WebAssembly needs a few cores and some memory to be usable. */
-function deviceCanCompile() {
+export function deviceCanCompile() {
     if (typeof navigator === "undefined") return false;
     const { deviceMemory } = navigator as Navigator & NavigatorHints;
     return (
@@ -160,7 +160,7 @@ function deviceCanCompile() {
 }
 
 /** About 26 MB: only on a capable device with a fast, unmetered connection. */
-function canDownloadInBackground() {
+export function canDownloadInBackground() {
     if (!deviceCanCompile()) return false;
     const { connection } = navigator as Navigator & NavigatorHints;
     if (connection)
