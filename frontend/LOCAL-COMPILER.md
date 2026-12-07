@@ -385,7 +385,9 @@ filter the regression run.
 CI (`.github/workflows/browser-compiler.yml`) runs `pch-rule.mjs`, the
 regression cases (also with `INCLUDES_PCH=1`) and `warmup.mjs` when the
 compiler, its toolchain inputs or the cases change, with `public/toolchain/`
-cached by toolchain id.
+cached by toolchain id. The deploy workflow
+(`.github/workflows/deploy-frontend.yml`) uses the same cache key, so a deploy
+only builds the toolchain when it changed.
 
 Verified in headless Chromium:
 
