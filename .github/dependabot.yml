@@ -13,7 +13,7 @@ updates:
           - dependency-name: posthog-js
           - dependency-name: "@posthog/*"
       cooldown:
-          default-days: 7
+          default-days: 5
       groups:
           # One PR for posthog-js and @posthog/react together. Major updates
           # are left out of the group and arrive as their own PRs, which
