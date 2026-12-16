@@ -9,7 +9,7 @@ jobs:
     auto-merge:
         name: Enable auto-merge for PostHog minor/patch updates
         runs-on: ubuntu-latest
-        if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'Dong-Chen-1031/CPP-here.Private'
+        if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'Dong-Chen-1031/CPP-here'
         permissions:
             contents: write
             pull-requests: write
