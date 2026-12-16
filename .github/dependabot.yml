@@ -1,0 +1,28 @@
+# Keeps PostHog up to date without anyone bumping it by hand. Only PostHog is
+# updated here; add other packages to `allow` and the group to widen it.
+version: 2
+updates:
+    - package-ecosystem: bun
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+          time: "09:00"
+          timezone: Asia/Taipei
+      allow:
+          - dependency-name: posthog-js
+          - dependency-name: "@posthog/*"
+      cooldown:
+          default-days: 7
+      groups:
+          # One PR for posthog-js and @posthog/react together. Major updates
+          # are left out of the group and arrive as their own PRs, which
+          # .github/workflows/posthog-auto-merge.yml does not auto-merge.
+          posthog:
+              patterns:
+                  - posthog-js
+                  - "@posthog/*"
+              update-types:
+                  - minor
+                  - patch
+      open-pull-requests-limit: 3

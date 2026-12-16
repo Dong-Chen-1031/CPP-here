@@ -1,0 +1,65 @@
+name: All checks
+
+on: pull_request
+
+permissions:
+    actions: read
+    checks: read
+
+concurrency:
+    group: all-checks-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+jobs:
+    all-checks:
+        name: All checks
+        runs-on: ubuntu-latest
+        timeout-minutes: 90
+        steps:
+            # Passes once every workflow this PR triggered, and every check
+            # from another app, has passed. Workflows skipped by a path
+            # filter never start, so they are not waited for.
+            - name: Wait for the other checks
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  REPO: ${{ github.repository }}
+                  SHA: ${{ github.event.pull_request.head.sha }}
+                  EVENT: pull_request
+              run: |
+                  sleep 30
+                  previous=
+                  while :; do
+                      workflows=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=$EVENT&per_page=100" | jq '
+                          .workflow_runs
+                          | map(select(.path | IN(".github/workflows/all-checks.yml", ".github/workflows/posthog-auto-merge.yml") | not))
+                          | group_by(.workflow_id) | map(max_by(.run_number))
+                          | map({name, status, conclusion, url: .html_url})')
+                      others=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" | jq '
+                          .check_runs
+                          | map(select(.app.slug != "github-actions"))
+                          | map({name, status, conclusion, url: .html_url})')
+                      checks=$(jq -s 'add' <<< "$workflows $others")
+
+                      if ! jq -e 'any(.[]; .name == "CI")' <<< "$workflows" > /dev/null; then
+                          echo "Waiting for CI to start"
+                      elif jq -e 'any(.[]; .status != "completed")' <<< "$checks" > /dev/null; then
+                          echo "Waiting for: $(jq -r '[.[] | select(.status != "completed") | .name] | join(", ")' <<< "$checks")"
+                      else
+                          failed=$(jq -r '.[] | select(.conclusion | IN("success", "skipped", "neutral") | not) | "\(.name): \(.conclusion) \(.url)"' <<< "$checks")
+                          if [ -n "$failed" ]; then
+                              jq -r '.[] | "\(.name): \(.conclusion)"' <<< "$checks"
+                              while IFS= read -r line; do echo "::error::$line"; done <<< "$failed"
+                              exit 1
+                          fi
+                          # Pass only if a second look 30 seconds later finds
+                          # the same checks, so one that registers late is not missed
+                          snapshot=$(jq -c 'map({name, url, conclusion}) | sort_by(.url, .name)' <<< "$checks")
+                          if [ "$snapshot" = "$previous" ]; then
+                              jq -r '.[] | "\(.name): \(.conclusion)"' <<< "$checks"
+                              exit 0
+                          fi
+                          echo "All finished, looking once more in 30 seconds"
+                          previous=$snapshot
+                      fi
+                      sleep 30
+                  done
