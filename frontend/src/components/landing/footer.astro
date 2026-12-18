@@ -25,8 +25,8 @@ const links = [
 ---
 
 <footer class="px-6 md:px-20 py-6 sm:py-10 w-full border-t border-foreground/10 text-sm text-muted-foreground">
-    <div class="hidden sm:grid grid-cols-3">
-        <a class="flex items-center gap-2" href={localePath(lang, "/")}>
+    <div class="hidden sm:flex justify-between">
+        <a class="flex items-center gap-2 w-35" href={localePath(lang, "/")}>
             <CodeIcon class="size-4" />
             <span class="font-semibold text-foreground tracking-normal">
                 C++ Here
@@ -55,7 +55,7 @@ const links = [
                 </a>
             ))}
         </nav>
-        <div class="flex justify-end items-center">
+        <div class="flex justify-end items-center w-35">
             <a
                 href={PUBLIC_GITHUB_LINK}
                 target="_blank"

@@ -29,6 +29,7 @@ export default defineConfig({
             imageService: "compile",
         }),
     ),
+    trailingSlash: "always",
     site: "https://cpp.doong.me",
     // MDX extends this, so it covers both .md and .mdx posts.
     markdown: {
