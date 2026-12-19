@@ -3,7 +3,7 @@
 # value inside Docker differs and the comment says why.
 # BACKEND_PORT and FRONTEND_PORT are read by the Docker CLI on the host, not by the services;
 # set them in a .env next to this file or in your shell.
-# Last synced 2026-10-07 at commit ecbfd4f+dirty
+# Last synced 2026-12-20 at commit cd8e801+dirty
 services:
     backend:
         image: ghcr.io/dong-chen-1031/cpp-here/backend:latest
@@ -277,6 +277,8 @@ services:
             # The PRIVATE_* settings in frontend/.env.example are not listed here: this image runs
             # `build:static`, which produces no server routes, so nothing reads them. /api/* is
             # served by the Python backend at PUBLIC_API_URL instead.
+            # The source map upload (POSTHOG_PERSONAL_API_KEY etc.) is left out too: it is for the
+            # site's own deploys, and a personal API key should not sit in a running container.
 
         # or put the same variables in a .env next to this file:
         # env_file: .env

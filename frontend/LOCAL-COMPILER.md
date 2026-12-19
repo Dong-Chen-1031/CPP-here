@@ -240,6 +240,8 @@ there, or downloads the newest tested one, so you may be testing an older clangd
 That needs `jq` and the GitHub CLI, logged in (`gh auth login`); without them
 the site runs without clangd. A `clangd.wasm` or `clangd.wasm.gz` you put there
 yourself is kept; `npm run clangd:download` replaces the latter. CI skips this.
+To build with a file elsewhere, set `CLANGD_WASM` to its path in the shell (not
+in `.env`, which not every script reads); nothing is downloaded then.
 `npm run deploy` only downloads one built on main (`--main`).
 
 Deploys (`.github/workflows/deploy-frontend.yml`) wait for the `clangd.wasm`

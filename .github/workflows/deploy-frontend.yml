@@ -107,6 +107,11 @@ jobs:
 
             # The root and frontend `build` scripts, minus the logo.
             - name: Build
+              env:
+                  # Only production uploads source maps
+                  POSTHOG_PERSONAL_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.POSTHOG_PERSONAL_API_KEY || '' }}
+                  POSTHOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+                  POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
               run: |
                   bun run copy-docker
                   cd frontend

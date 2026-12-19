@@ -15,6 +15,7 @@ import { rehypeScrollTables } from "./scripts/rehype-scroll-tables.mjs";
 import { locales } from "./scripts/locales.mjs";
 import { codeBlocks } from "./scripts/code-blocks.mjs";
 import { serviceWorker } from "./scripts/service-worker.mjs";
+import { posthogSourcemaps } from "./scripts/posthog-sourcemaps.mjs";
 
 const isProd = process.env.NODE_ENV === "production";
 const lastmod = blogLastmod();
@@ -68,6 +69,8 @@ export default defineConfig({
                 return item;
             },
         }),
+        // Before serviceWorker(), so its manifest lists no maps.
+        posthogSourcemaps(),
         // Fills in public/sw.js once the build is done.
         serviceWorker(),
         // starlight({
