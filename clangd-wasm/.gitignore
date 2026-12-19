@@ -6,3 +6,4 @@ harness/node_modules/
 harness/package-lock.json
 clangd.wasm.gz
 clangd.wasm.gz.name
+clangd.wasm.gz.part

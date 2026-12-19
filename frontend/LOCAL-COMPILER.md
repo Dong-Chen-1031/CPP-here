@@ -238,6 +238,7 @@ there is none yet, or when the sources changed (`scripts/download-clangd.mjs`).
 That needs `jq` and the GitHub CLI, logged in (`gh auth login`); without them
 the site runs without clangd. A `clangd.wasm` or `clangd.wasm.gz` you put there
 yourself is kept; `npm run clangd:download` replaces the latter. CI skips this.
+`npm run deploy` only downloads one built on main (`--main`).
 
 Deploys (`.github/workflows/deploy-frontend.yml`) take the `clangd.wasm` that
 `clangd-wasm.yml` built from the same `build.sh` and `clangd-wasi.patch`, once
@@ -245,7 +246,10 @@ its tests passed: from its cache (`tested-clangd-wasm-<hash>`), else from its
 artifact (`clangd-wasm-<hash>`, kept 90 days). While none exists, as in the hours after either file changes, the newest older
 build is used (from the cache or the artifacts), with a warning; a successful
 build on main then deploys again. Without any, a preview deploys without
-clangd, and production fails.
+clangd, and production fails. Production only takes builds from main, where
+`clangd-wasm.yml` reuses a branch's build of the same sources and tests it
+again: the first deploy after such a merge uses the older build, or fails
+when main has none yet, until that run has finished.
 
 clangd is built for WASI as a single-threaded "reactor": each LSP message is
 one call into the module (`clangd_handle`), which returns what clangd sends

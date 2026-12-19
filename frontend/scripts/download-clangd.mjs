@@ -1,6 +1,7 @@
 // Downloads the tested clangd.wasm of these sources (or the newest) to
 // ../clangd-wasm/. Needs gh (logged in) and jq.
 //   --if-needed  keeps a clangd.wasm of your own, and only warns on failure
+//   --main       only one built on main
 import zlib from "node:zlib";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -21,8 +22,11 @@ const built = path.join(dir, "clangd.wasm");
 const target = path.join(dir, "clangd.wasm.gz");
 // Which artifact the target came from.
 const nameFile = path.join(dir, "clangd.wasm.gz.name");
+// In the same directory, so rename works.
+const partial = path.join(dir, "clangd.wasm.gz.part");
 const REPO = process.env.GITHUB_REPOSITORY || "Dong-Chen-1031/CPP-here";
 const ifNeeded = process.argv.includes("--if-needed");
+const mainOnly = process.argv.includes("--main");
 
 async function run(command, args, timeout) {
     try {
@@ -52,7 +56,12 @@ async function artifactName() {
 const find = (name) =>
     run(
         "bash",
-        [".github/scripts/find-clangd-artifact.sh", "--tested", name],
+        [
+            ".github/scripts/find-clangd-artifact.sh",
+            ...(mainOnly ? ["--main"] : []),
+            "--tested",
+            name,
+        ],
         60_000,
     );
 
@@ -77,7 +86,8 @@ async function download() {
         console.warn(
             "No tested clangd.wasm for the current build.sh and patch yet: using an older one. CI builds it once they are pushed.",
         );
-        if (ifNeeded && current) return;
+        // A deploy checks that the older one is main's too.
+        if (ifNeeded && current && !mainOnly) return;
         found = await find("--newest");
         if (!found) throw Error("no tested clangd.wasm found");
     }
@@ -109,10 +119,13 @@ async function download() {
         const wasm = zlib.gunzipSync(await fs.readFile(file));
         if (wasm.subarray(0, 4).toString("binary") !== "\0asm")
             throw Error("the download is not a WebAssembly module");
+        // Stopped at any step, the target is whole.
+        await fs.copyFile(file, partial);
         await fs.rm(nameFile, { force: true });
-        await fs.copyFile(file, target);
+        await fs.rename(partial, target);
         await fs.writeFile(nameFile, name);
     } finally {
+        await fs.rm(partial, { force: true });
         await fs.rm(temp, { recursive: true, force: true });
     }
     console.log(`Saved ${path.relative(root, target)}.`);

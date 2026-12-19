@@ -118,15 +118,15 @@ jobs:
                   NAME: clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
                   PRODUCTION: ${{ github.ref == 'refs/heads/main' }}
               run: |
-                  found=$(.github/scripts/find-clangd-artifact.sh --tested "$NAME")
+                  # Production only takes builds from main.
+                  main=
+                  if [ "$PRODUCTION" = true ]; then main=--main; fi
+                  found=$(.github/scripts/find-clangd-artifact.sh $main --tested "$NAME")
                   if [ -z "$found" ]; then
                       if [ -f clangd-wasm/clangd.wasm.gz ]; then
                           echo "::warning::No tested clangd.wasm built from these sources ($NAME) yet: deploying an older one (${{ steps.clangd.outputs.cache-matched-key }}). clangd-wasm.yml builds it."
                           exit 0
                       fi
-                      # Other branches may carry trial patches.
-                      main=
-                      if [ "$PRODUCTION" = true ]; then main=--main; fi
                       found=$(.github/scripts/find-clangd-artifact.sh $main --tested --newest)
                       if [ -z "$found" ]; then
                           if [ "$PRODUCTION" = true ]; then
