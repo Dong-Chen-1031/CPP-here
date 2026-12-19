@@ -80,16 +80,16 @@ Being single-threaded can have some impact on performance: while clangd is busy,
 
 Here are the measured times (in milliseconds):
 
-| Action                              | Desktop (Chromium) | iPhone | WebSocket (traditional) |
-| ----------------------------------- | ------------------ | ------ | ----------------------- |
-| First analysis after opening a file | 2,482              | 2,269  | 1,059                   |
-| Re-checking errors after an edit    | 53                 | 85     | 346                     |
-| Completion                          | 42–53              | 48–79  | 337–344                 |
-| Signature help                      | 109                | 122    | 381                     |
-| Hover                               | 15                 | 13     | 313                     |
-| Go to definition                    | 1                  | 1      | 311                     |
+| Action                              | Desktop | iPhone | WebSocket (traditional) |
+| ----------------------------------- | ------- | ------ | ----------------------- |
+| First analysis after opening a file | 2,482   | 2,269  | 1,059                   |
+| Re-checking errors after an edit    | 53      | 85     | 346                     |
+| Completion                          | 42–53   | 48–79  | 337–344                 |
+| Signature help                      | 109     | 122    | 381                     |
+| Hover                               | 15      | 13     | 313                     |
+| Go to definition                    | 1       | 1      | 311                     |
 
-##### The desktop is a 4-core Chromium, the phone is an iPhone (iOS 18.7), and the program starts with five commonly used headers. The WebSocket column is the traditional approach, for comparison: native clangd running on a machine with the same 4 cores, connected over a WebSocket, plus the network round-trip time we measured from Taiwan to our server in Finland.
+##### The desktop is a 4-core Chromium, the phone is an iPhone, and the program starts with five commonly used headers. The WebSocket column is the traditional approach, for comparison: native clangd running on a machine with the same 4 cores, connected over a WebSocket, plus the network round-trip time we measured from Taiwan to our server in Finland.
 
 ## File size
 

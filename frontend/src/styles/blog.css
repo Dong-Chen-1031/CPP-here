@@ -16,12 +16,36 @@
     --typeset-flow: 1.25em;
 }
 
+/* typeset's size on a narrow screen (16.9px) is too big here. */
+@media screen and (width < 48rem) {
+    .typeset-docs {
+        font-size: 16px;
+    }
+}
+
 /* typeset darkens link underlines on hover; fade it like the site's other
    links. */
 @media (prefers-reduced-motion: no-preference) {
     .typeset-docs a {
         @apply link-fade;
     }
+}
+
+/* A scrolling table wraps as on a wide screen, where a post is 42em wide. */
+.typeset-docs .typeset-scroll table {
+    max-width: max(100%, 42em);
+}
+
+/* Fade the sides a table can still scroll to; blog/[slug].astro sets how far. */
+.typeset-docs .typeset-scroll {
+    --fade: 2.5rem;
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        black min(var(--scroll-start, 0px), var(--fade)),
+        black calc(100% - min(var(--scroll-end, 0px), var(--fade))),
+        transparent
+    );
 }
 
 /* Code blocks opt out of typeset (scripts/code-blocks.mjs), and with it out of

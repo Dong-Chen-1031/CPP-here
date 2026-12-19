@@ -11,6 +11,7 @@ import { DEV_JWT_SECRET } from "./env.defaults.mjs";
 import mdx from "@astrojs/mdx";
 import { blogLastmod } from "./scripts/blog-lastmod.mjs";
 import { rehypeNewTabLinks } from "./scripts/rehype-new-tab-links.mjs";
+import { rehypeScrollTables } from "./scripts/rehype-scroll-tables.mjs";
 import { locales } from "./scripts/locales.mjs";
 import { codeBlocks } from "./scripts/code-blocks.mjs";
 import { serviceWorker } from "./scripts/service-worker.mjs";
@@ -32,7 +33,7 @@ export default defineConfig({
     site: "https://cpp.doong.me",
     // MDX extends this, so it covers both .md and .mdx posts.
     markdown: {
-        rehypePlugins: [rehypeNewTabLinks],
+        rehypePlugins: [rehypeNewTabLinks, rehypeScrollTables],
     },
     integrations: [
         // `astro build`, `check` and `sync` optimize dependencies too (the

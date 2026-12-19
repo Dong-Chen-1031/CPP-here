@@ -167,3 +167,21 @@ const structuredData = jsonLd({
         <Footer lang={lang} t={t.footer} />
     </div>
 </Layout>
+
+<script>
+    // For the table fade in blog.css.
+    for (const el of document.querySelectorAll<HTMLElement>(
+        ".typeset-scroll",
+    )) {
+        const update = () => {
+            const scrolled = Math.abs(el.scrollLeft);
+            const left = el.scrollWidth - el.clientWidth - scrolled;
+            el.style.setProperty("--scroll-start", `${scrolled}px`);
+            el.style.setProperty("--scroll-end", `${Math.max(left, 0)}px`);
+        };
+        el.addEventListener("scroll", update, { passive: true });
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+        for (const child of el.children) observer.observe(child);
+    }
+</script>
