@@ -48,6 +48,7 @@ in `initializationOptions.fallbackFlags`.
 
 ```sh
 cd harness && npm install
+npx playwright install chromium         # and webkit, to test it
 node clangd-shim-node.mjs basic        # in Node
 python3 -m http.server 8765 -d .. &    # serves clangd-wasm/
 node run-browser.mjs basic             # in headless Chromium (or webkit)

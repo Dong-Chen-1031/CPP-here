@@ -122,7 +122,7 @@ jobs:
                       done
                   done
 
-            # deploy-frontend.yml finds it by this name once the cache is evicted.
+            # find-clangd-artifact.sh looks for this name.
             - name: Upload clangd.wasm
               uses: actions/upload-artifact@v4
               with:
@@ -175,3 +175,10 @@ jobs:
             - name: Test in WebKit
               working-directory: frontend
               run: node test/browser/clangd.mjs webkit
+
+            # deploy-frontend.yml only deploys builds that got this far.
+            - name: Save the tested clangd.wasm
+              uses: actions/cache/save@v4
+              with:
+                  path: clangd-wasm/clangd.wasm.gz
+                  key: tested-${{ needs.build.outputs.artifact }}

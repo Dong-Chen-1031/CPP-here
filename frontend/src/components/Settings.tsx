@@ -705,6 +705,7 @@ export function Settings({ allLangs }: SettingsProps) {
                     tabSize: store.get(editorTabSizeStore),
                     timeLimit: store.get(timeLimitStore),
                     compilerChoice: store.get(compilerChoiceStore),
+                    languageFeatures: store.get(languageFeaturesStore),
                     defCode: store.get(defCodeStore),
                     formatStyle: store.get(codeFormatStyle),
                 };
@@ -723,6 +724,10 @@ export function Settings({ allLangs }: SettingsProps) {
                             store.set(
                                 compilerChoiceStore,
                                 snapshot.compilerChoice,
+                            );
+                            store.set(
+                                languageFeaturesStore,
+                                snapshot.languageFeatures,
                             );
                             store.set(defCodeStore, snapshot.defCode);
                             store.set(codeFormatStyle, snapshot.formatStyle);

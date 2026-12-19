@@ -13,7 +13,7 @@ interface Props {
 const { lang, t } = Astro.props as Props;
 
 const links = [
-    { label: t?.editor, href: "/editor" },
+    { label: t?.editor, href: "/editor/" },
     { label: t?.blog, href: blogPath(lang) },
     { label: t?.github, href: PUBLIC_GITHUB_LINK, external: true },
     {

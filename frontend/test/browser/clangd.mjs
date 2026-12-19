@@ -54,7 +54,7 @@ try {
         result.statementStart.slice(0, 2).join() !== "cin,cout" ||
         !result.hover.text.includes("push_back") ||
         !result.definition.value?.length ||
-        result.renameEdits < 2 ||
+        !(result.renameEdits >= 2) ||
         !result.cxx98.some((m) => /auto/.test(m)) ||
         result.workerErrors.length
     )

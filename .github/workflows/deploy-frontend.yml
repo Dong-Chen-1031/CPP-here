@@ -102,15 +102,14 @@ jobs:
                   path: frontend/public/toolchain
                   key: browser-toolchain-${{ steps.toolchain.outputs.id }}
 
-            # From clangd-wasm.yml's cache, else its artifact, else the newest older
-            # build. With none, a preview deploys without clangd and production fails.
+            # The tested build, else the newest older one.
             - name: Restore clangd.wasm
               id: clangd
               uses: actions/cache/restore@v4
               with:
-                  path: clangd-wasm/clangd.wasm
-                  key: clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
-                  restore-keys: clangd-wasm-
+                  path: clangd-wasm/clangd.wasm.gz
+                  key: tested-clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
+                  restore-keys: tested-clangd-wasm-
 
             - name: Download clangd.wasm
               if: steps.clangd.outputs.cache-hit != 'true'
@@ -119,29 +118,27 @@ jobs:
                   NAME: clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
                   PRODUCTION: ${{ github.ref == 'refs/heads/main' }}
               run: |
-                  found=$(.github/scripts/find-clangd-artifact.sh "$NAME")
+                  found=$(.github/scripts/find-clangd-artifact.sh --tested "$NAME")
                   if [ -z "$found" ]; then
-                      if [ -f clangd-wasm/clangd.wasm ]; then
-                          echo "::warning::No clangd.wasm built from these sources ($NAME) yet: deploying an older one (${{ steps.clangd.outputs.cache-matched-key }}). clangd-wasm.yml builds it."
+                      if [ -f clangd-wasm/clangd.wasm.gz ]; then
+                          echo "::warning::No tested clangd.wasm built from these sources ($NAME) yet: deploying an older one (${{ steps.clangd.outputs.cache-matched-key }}). clangd-wasm.yml builds it."
                           exit 0
                       fi
                       # Other branches may carry trial patches.
                       main=
                       if [ "$PRODUCTION" = true ]; then main=--main; fi
-                      found=$(.github/scripts/find-clangd-artifact.sh $main --newest)
+                      found=$(.github/scripts/find-clangd-artifact.sh $main --tested --newest)
                       if [ -z "$found" ]; then
                           if [ "$PRODUCTION" = true ]; then
-                              echo "::error::No clangd.wasm at all: the editor would have no errors and completions as you type. Run clangd-wasm.yml on main first."
+                              echo "::error::No tested clangd.wasm at all: the editor would have no errors and completions as you type. Run clangd-wasm.yml on main first."
                               exit 1
                           fi
-                          echo "::warning::No clangd.wasm at all: deploying without clangd. clangd-wasm.yml builds it."
+                          echo "::warning::No tested clangd.wasm at all: deploying without clangd. clangd-wasm.yml builds it."
                           exit 0
                       fi
-                      echo "::warning::No clangd.wasm built from these sources ($NAME) yet: deploying an older one (${found#* }). clangd-wasm.yml builds it."
+                      echo "::warning::No tested clangd.wasm built from these sources ($NAME) yet: deploying an older one (${found#* }). clangd-wasm.yml builds it."
                   fi
                   id=${found%% *}
-                  # scripts/clangd.mjs prefers clangd.wasm to the artifact's .gz.
-                  rm -f clangd-wasm/clangd.wasm
                   gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/clangd.zip"
                   unzip -o "$RUNNER_TEMP/clangd.zip" -d clangd-wasm
 

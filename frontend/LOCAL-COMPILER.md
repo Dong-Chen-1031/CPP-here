@@ -232,9 +232,9 @@ The site is built with a `clangd.wasm` (`../clangd-wasm/`, built by
 `src/compiler/clangd.worker.ts` runs.
 
 Deploys (`.github/workflows/deploy-frontend.yml`) take the `clangd.wasm` that
-`clangd-wasm.yml` built from the same `build.sh` and `clangd-wasi.patch`: from
-its cache, else from its artifact (`clangd-wasm-<hash>`, kept 90 days). While
-none exists, as in the hours after either file changes, the newest older
+`clangd-wasm.yml` built from the same `build.sh` and `clangd-wasi.patch`, once
+its tests passed: from its cache (`tested-clangd-wasm-<hash>`), else from its
+artifact (`clangd-wasm-<hash>`, kept 90 days). While none exists, as in the hours after either file changes, the newest older
 build is used (from the cache or the artifacts), with a warning; a successful
 build on main then deploys again. Without any, a preview deploys without
 clangd, and production fails.

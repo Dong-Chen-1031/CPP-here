@@ -2,7 +2,7 @@
 	root * /app/frontend/dist
 
 	# Static builds have no server routes, so mirror src/pages/share/[shareId].ts here.
-	redir /share/* /editor?shareId={http.request.uri.path.1}
+	redir /share/* /editor/?shareId={http.request.uri.path.1}
 
 	# And src/pages/index.ts and src/pages/blog/[...path].ts (lib/preferredLang.ts),
 	# minus Accept-Language: a path without a language goes to the one picked by
