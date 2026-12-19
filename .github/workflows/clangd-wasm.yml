@@ -1,0 +1,255 @@
+name: clangd.wasm
+
+# Builds clangd.wasm (clangd-wasm/build.sh), tests it in Node, Chromium and
+# WebKit without cross-origin isolation, then the editor on it.
+# Called by deploy-frontend.yml; `ready` skips a build that has passed, and
+# with `editor` only if the editor code as it is has passed on it too.
+on:
+    workflow_call:
+        inputs:
+            ready:
+                description: Only make sure that a tested clangd.wasm exists
+                type: boolean
+                default: false
+            editor:
+                description: With `ready`, also make sure that the tests have passed on the editor code as it is
+                type: boolean
+                default: false
+        outputs:
+            tested:
+                description: '"true" if clangd.wasm of these sources had passed the tests before this run'
+                value: ${{ jobs.check.outputs.tested }}
+            editor-tested:
+                description: '"true" if the tests had passed on the editor code as it is'
+                value: ${{ jobs.check.outputs.editor-tested }}
+    workflow_dispatch:
+
+permissions:
+    actions: read
+    contents: read
+
+jobs:
+    check:
+        name: Look for a tested clangd.wasm
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        outputs:
+            key: ${{ steps.keys.outputs.key }}
+            editor-key: ${{ steps.keys.outputs.editor }}
+            tested: ${{ steps.tested.outputs.cache-hit }}
+            editor-tested: ${{ steps.editor.outputs.cache-hit }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Keys
+              id: keys
+              env:
+                  SOURCES: ${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
+                  EDITOR: ${{ hashFiles('clangd-wasm/harness/**', 'frontend/src/compiler/clangd.worker.ts', 'frontend/src/compiler/clangdRanking.ts', 'frontend/src/compiler/config.ts', 'frontend/src/compiler/toolchain.json', 'frontend/src/compiler/toolchainCache.ts', 'frontend/src/service/languageService.ts', 'frontend/scripts/clangd.mjs', 'frontend/scripts/toolchain-id.mjs', 'frontend/test/browser/clangd.*', 'frontend/test/browser/test-env.mjs', '.github/workflows/clangd-wasm.yml', '.github/scripts/find-clangd-artifact.sh') }}
+              run: |
+                  echo "key=clangd-wasm-$SOURCES" >> "$GITHUB_OUTPUT"
+                  echo "editor=clangd-editor-tested-$SOURCES-$EDITOR" >> "$GITHUB_OUTPUT"
+
+            - name: Look for the tested clangd.wasm
+              id: tested
+              uses: actions/cache/restore@v4
+              with:
+                  path: clangd-wasm/clangd.wasm.gz
+                  key: tested-${{ steps.keys.outputs.key }}
+                  lookup-only: true
+
+            - name: Look for the editor's passed tests
+              id: editor
+              uses: actions/cache/restore@v4
+              with:
+                  path: clangd-wasm/editor-tested
+                  key: ${{ steps.keys.outputs.editor }}
+                  lookup-only: true
+
+    build:
+        name: Build and test clangd.wasm
+        needs: check
+        if: ${{ !inputs.ready || needs.check.outputs.tested != 'true' || (inputs.editor && needs.check.outputs.editor-tested != 'true') }}
+        runs-on: ubuntu-latest
+        # An uncached build takes about four hours on a private repo's 2 cores.
+        timeout-minutes: 340
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Restore clangd.wasm
+              id: cache
+              uses: actions/cache/restore@v4
+              with:
+                  path: clangd-wasm/clangd.wasm
+                  key: ${{ needs.check.outputs.key }}
+
+            # Caches are per branch.
+            - name: Reuse a build of the same sources
+              if: steps.cache.outputs.cache-hit != 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  NAME: ${{ needs.check.outputs.key }}
+              run: |
+                  found=$(.github/scripts/find-clangd-artifact.sh "$NAME")
+                  if [ -z "$found" ]; then exit 0; fi
+                  id=${found%% *}
+                  gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/clangd.zip"
+                  unzip -o "$RUNNER_TEMP/clangd.zip" -d "$RUNNER_TEMP/clangd"
+                  gunzip -c "$RUNNER_TEMP/clangd/clangd.wasm.gz" > clangd-wasm/clangd.wasm
+
+            # The artifact may have expired.
+            - name: Restore the tested clangd.wasm
+              id: tested
+              if: needs.check.outputs.tested == 'true' && hashFiles('clangd-wasm/clangd.wasm') == ''
+              uses: actions/cache/restore@v4
+              with:
+                  path: clangd-wasm/clangd.wasm.gz
+                  key: tested-${{ needs.check.outputs.key }}
+
+            - name: Unpack the tested clangd.wasm
+              if: steps.tested.outputs.cache-hit == 'true'
+              run: gunzip clangd-wasm/clangd.wasm.gz
+
+            - name: Install build tools
+              if: hashFiles('clangd-wasm/clangd.wasm') == ''
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y ninja-build clang
+                  # CMAKE_SYSTEM_NAME WASI needs CMake 3.31 or later.
+                  pip install --user "cmake>=3.31"
+                  echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+            - name: Build
+              if: hashFiles('clangd-wasm/clangd.wasm') == ''
+              env:
+                  CC: clang
+                  CXX: clang++
+              run: ./clangd-wasm/build.sh
+
+            # Saved before the tests, so a failing test keeps the hours-long build.
+            - name: Save clangd.wasm
+              if: steps.cache.outputs.cache-hit != 'true'
+              uses: actions/cache/save@v4
+              with:
+                  path: clangd-wasm/clangd.wasm
+                  key: ${{ needs.check.outputs.key }}
+
+            - name: Set up Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+
+            - name: Test inputs
+              working-directory: clangd-wasm
+              run: |
+                  mkdir -p yowasp-pkg work/inc/bits
+                  (cd yowasp-pkg && npm pack @yowasp/clang@21.1.4-3 && tar xzf yowasp-clang-21.1.4-3.tgz)
+                  grep -v -E '^\s*#\s*include\s*<(csetjmp|csignal|cstdalign)>' \
+                      ../builder/docker/inner/bits/stdc++.h > work/inc/bits/stdc++.h
+                  ls -l clangd.wasm
+                  gzip -9 -k clangd.wasm
+                  ls -l clangd.wasm.gz
+
+            - name: Install test dependencies
+              working-directory: clangd-wasm/harness
+              run: |
+                  npm install
+                  npx playwright install --with-deps chromium webkit
+
+            - name: Test in Node
+              working-directory: clangd-wasm/harness
+              # pipefail: a trap in clangd fails the step despite the tee.
+              shell: bash
+              run: |
+                  node clangd-shim-node.mjs basic | tee node-basic.txt
+                  grep -E "didOpen .* [1-9][0-9]* diags" node-basic.txt
+                  grep -E "completion global #2 .* [1-9][0-9]* items" node-basic.txt
+                  grep -E "diagnostics on request .* [1-9][0-9]* diags" node-basic.txt
+                  node clangd-shim-node.mjs bits
+
+            - name: Test in Chromium and WebKit
+              working-directory: clangd-wasm/harness
+              run: |
+                  python3 -m http.server 8765 -d .. &
+                  sleep 1
+                  for engine in chromium webkit; do
+                      for scenario in basic bits; do
+                          node run-browser.mjs $scenario $engine
+                      done
+                  done
+
+            # find-clangd-artifact.sh looks for this name.
+            - name: Upload clangd.wasm
+              uses: actions/upload-artifact@v4
+              with:
+                  name: ${{ needs.check.outputs.key }}
+                  path: clangd-wasm/clangd.wasm.gz
+                  compression-level: 0
+                  retention-days: 90
+
+    # find-clangd-artifact.sh --tested matches this name.
+    editor:
+        name: Editor language service on clangd
+        needs: [check, build]
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Download clangd.wasm
+              uses: actions/download-artifact@v4
+              with:
+                  name: ${{ needs.check.outputs.key }}
+                  path: clangd-wasm
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: latest
+
+            # Bun's node:wasi ignores the stdout fd, which the PCH smoke test needs.
+            - name: Set up Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Prepare the toolchain and clangd
+              working-directory: frontend
+              run: npm run toolchain
+
+            - name: Install browsers
+              working-directory: frontend
+              run: npx playwright install --with-deps chromium webkit
+
+            - name: Test in Chromium
+              working-directory: frontend
+              run: node test/browser/clangd.mjs chromium
+
+            - name: Test in WebKit
+              working-directory: frontend
+              run: node test/browser/clangd.mjs webkit
+
+            # deploy-frontend.yml only deploys builds that got this far.
+            - name: Save the tested clangd.wasm
+              if: needs.check.outputs.tested != 'true'
+              uses: actions/cache/save@v4
+              with:
+                  path: clangd-wasm/clangd.wasm.gz
+                  key: tested-${{ needs.check.outputs.key }}
+
+            - name: Note that the tests passed
+              if: needs.check.outputs.editor-tested != 'true'
+              run: date -u > clangd-wasm/editor-tested
+
+            - name: Save the note
+              if: needs.check.outputs.editor-tested != 'true'
+              uses: actions/cache/save@v4
+              with:
+                  path: clangd-wasm/editor-tested
+                  key: ${{ needs.check.outputs.editor-key }}

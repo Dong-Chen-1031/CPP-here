@@ -1,0 +1,109 @@
+---
+title: "We now have In-Browser Clangd!"
+description: "We compiled Clangd to WebAssembly. It's a language server that runs entirely in the browser, with live error diagnostics, completion, hover, go to definition and more, and it's tuned for competitive programming."
+pubDate: "2026-12-17"
+---
+
+import clangdDemo from "../../assets/blog/in-browser-clangd/In-Browser-Clangd-Demo.mp4";
+
+C++ Here has never had a language server. The main reason is that an ordinary language server such as Clangd has to run on our server and talk to the frontend over a WebSocket. It is resource-hungry, which would put a heavy load on our server, and the network latency would badly hurt the experience, falling behind the fast pace of coding in competitive programming.
+
+Still, an editor with no language server at all is really hard to use, so we built a simple code completer.
+
+![](../../assets/blog/in-browser-clangd/old-autocomplete.png)
+
+How it works is almost laughably simple: we wrote out a pile of keywords commonly used in competitive programming, and completed them by plain text matching.
+
+```ts
+// cppKeywords.ts
+import type { Completion } from "@codemirror/autocomplete";
+
+const keywords: string[] = [
+    "assign",
+    "alignas",
+    "alignof",
+    "and",
+    "and_eq",
+    "asm",
+    "auto",
+    "bitand",
+    "bitor",
+    "bool",
+    ... 280 lines more
+]
+```
+
+This system has been running for almost a year, but it's now about to retire, because after our relentless effort, In-Browser Clangd is out.
+
+In-Browser Clangd is a language server that runs entirely inside the browser. It uses WebAssembly, does 100% of its completion in the user's browser, has extremely low latency, and supports the main features of a language server, including hover, go to definition, completion, and error diagnostics. Of course, we also tuned it for competitive programming: keywords commonly used in competitive programming get a higher weight and rank closer to the top.
+
+<video
+    src={clangdDemo}
+    width="2832"
+    height="1564"
+    autoplay
+    loop
+    muted
+    playsinline
+    aria-label="Screen recording of In-Browser Clangd at work"
+/>
+
+## From impossible to real
+
+This technology went through many stages on its way from seemingly impossible to fully realized. At first, we thought the only way to get a language server was to connect to a server over a WebSocket, but as described above, that wasn't feasible for us. Later, as we built features like in-browser compilation and in-browser code formatting, we gradually saw the potential of WebAssembly, and slowly began to see hope of porting Clangd's code to WebAssembly.
+
+Another major push behind this feature was our analysis of what causes compile errors. We studied the compile errors users ran into through our PostHog telemetry, and the results showed that about 90% of them were errors Clangd could easily catch. So we believe that catching this kind of error early with a language server can greatly improve the user experience, and give users a smoother, more modern coding experience.
+
+## Looking for an existing solution
+
+First, we tried to find an existing solution, and found [clangd-in-browser](https://github.com/Guyutongxue/clangd-in-browser) and `@clangd-wasm/core`. But they keep clangd's original multithreaded behavior, so they need `SharedArrayBuffer`; and `SharedArrayBuffer` can only be used on "cross-origin isolated" pages, which means the whole site has to add the two COOP/COEP restrictions (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`). That causes many problems for a web page: every resource loaded from another domain must explicitly allow being embedded, so third-party services like Turnstile, which we use to prevent abuse, and PostHog could stop working because of it. On top of that, `@clangd-wasm/core` is stuck on LLVM 15, and is still 14.9 MB after compression.
+
+## The existing ones won't do, so let's build our own!
+
+clangd itself has a `-sync` mode that handles each request synchronously. Building on that, we compiled clangd 21.1.4 ourselves into a WASI "reactor" module:
+
+- The original clangd is a loop that keeps reading standard input. We changed it to export functions: each time the page gets an LSP message, it calls clangd once; clangd handles that message, returns the result together with the error diagnostics, and then hands control back to the page.
+- Work that clangd would originally hand to other threads is done right away instead, or put off until the result is actually needed.
+- The whole of clangd runs in its own Web Worker, so typing doesn't freeze the editor, and it doesn't get in the way of compiling when you press Run.
+
+This way, the page needs no threads, no `SharedArrayBuffer`, and no cross-origin isolation, and the rest of the site is completely unaffected.
+
+In addition, In-Browser Clangd and the in-browser compiler use the same LLVM source code, and directly share the standard library headers and compile flags the compiler has already downloaded. So the errors clangd flags are the errors you'll see when you press Run, and the headers don't have to be downloaded a second time.
+
+## Making In-Browser Clangd smooth!
+
+Being single-threaded can have some impact on performance: while clangd is busy, it blocks other requests. So we did a few things:
+
+- **Headers are analyzed only once.** When you open a program, clangd first analyzes the `#include`s at the top and keeps the result in memory (the preamble). After that, editing the program only requires re-analyzing your own code, without reading the standard library again.
+- **No error checking while you type.** Every time clangd receives an edit, it re-analyzes the whole program to produce error diagnostics, and completion requests have to queue behind it. Now we skip error checking while you type, and run it once 250 ms after you stop. The processing time for each keystroke dropped from about 40 ms to 4 ms.
+- **Stale requests are dropped.** When clangd is busy, requests the editor has already cancelled are thrown away, so clangd doesn't do work for nothing.
+
+Here are the measured times (in milliseconds):
+
+| Action                              | Desktop (Chromium) | iPhone | WebSocket (traditional) |
+| ----------------------------------- | ------------------ | ------ | ----------------------- |
+| First analysis after opening a file | 2,482              | 2,269  | 1,059                   |
+| Re-checking errors after an edit    | 53                 | 85     | 346                     |
+| Completion                          | 42–53              | 48–79  | 337–344                 |
+| Signature help                      | 109                | 122    | 381                     |
+| Hover                               | 15                 | 13     | 313                     |
+| Go to definition                    | 1                  | 1      | 311                     |
+
+##### The desktop is a 4-core Chromium, the phone is an iPhone (iOS 18.7), and the program starts with five commonly used headers. The WebSocket column is the traditional approach, for comparison: native clangd running on a machine with the same 4 cores, connected over a WebSocket, plus the network round-trip time we measured from Taiwan to our server in Finland.
+
+## File size
+
+Since it runs in the browser, file size is certainly a very important point. We originally estimated that the file could be over 200 MB, but once we actually compiled and compressed it, it came to only about 9 MB. An ordinary connection can download it in around 3 seconds, and thanks to our caching system, it only needs to be downloaded on first use or after an update; the rest of the time it can be used right away.
+
+## Getting started
+
+In-Browser Clangd is now on for every user who has downloaded the in-browser compiler, and it turns on automatically once the download finishes. If you still only see the old completions, open the editor's settings and check that:
+
+1. The in-browser compiler has finished downloading.
+2. "Errors and Completions" is turned on. The line below it shows what In-Browser Clangd is doing, such as downloading or running.
+
+"Errors and Completions" is on by default on devices with at least 4 cores and 4 GB of memory, the same threshold as the "Auto" mode of in-browser compilation; on slower devices it is off by default, but you can turn it on yourself. If the browser has data saver mode turned on, clangd is only downloaded after you agree to it in the settings. In-Browser Clangd runs entirely on your device, and your code is not sent to our servers while it runs, so it also works in Privacy Mode.
+
+## Closing words
+
+With In-Browser Clangd, C++ Here becomes one of the few online C++ editors with an in-browser language server. This is a huge technical breakthrough that makes C++ Here more complete, and brings an experience and performance close to a desktop editor. Open the [C++ Here editor](/editor/) and try it now! If you run into any problems or have any suggestions, you're very welcome to report them on [GitHub](https://github.com/Dong-Chen-1031/CPP-here); we're all ears.

@@ -1,0 +1,216 @@
+name: Deploy Frontend
+
+on:
+    push:
+        branches:
+            - "**"
+        paths:
+            - "frontend/**"
+            - "docker/**"
+            - "builder/docker/inner/bits/**"
+            - "clangd-wasm/**"
+            - "package.json"
+            - "bun.lock"
+            - ".github/workflows/deploy-frontend.yml"
+            - ".github/workflows/clangd-wasm.yml"
+            - ".github/scripts/find-clangd-artifact.sh"
+            - ".github/scripts/wait-for-workflows.sh"
+    workflow_dispatch:
+
+permissions:
+    actions: read
+    contents: read
+    pull-requests: write
+
+jobs:
+    clangd:
+        name: clangd
+        uses: ./.github/workflows/clangd-wasm.yml
+        with:
+            ready: true
+            # Production waits for the editor's tests; a preview's run below.
+            editor: ${{ github.ref == 'refs/heads/main' }}
+        # One at a time, so the next run finds this one's build.
+        concurrency:
+            group: clangd-wasm-${{ github.ref }}
+            cancel-in-progress: false
+
+    deploy:
+        name: ${{ github.ref == 'refs/heads/main' && 'Deploy' || 'Preview' }}
+        needs: clangd
+        if: >-
+            !cancelled() && needs.clangd.result != 'failure' && needs.clangd.result != 'cancelled' &&
+            vars.CLOUDFLARE_ACCOUNT_ID != ''
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        # A newer push cancels the branch's older preview; production deploys queue.
+        concurrency:
+            group: deploy-frontend-${{ github.ref }}
+            cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+        environment:
+            name: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+            url: ${{ github.ref == 'refs/heads/main' && 'https://cpp.doong.me' || steps.preview.outputs.url }}
+        env:
+            CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: latest
+
+            # Bun's node:wasi ignores the stdout fd, which the PCH smoke test needs.
+            - name: Set up Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            # Unset variables stay unset: PUBLIC_LOCAL_COMPILER="" means disabled.
+            - name: Build settings
+              env:
+                  VARS: ${{ toJSON(vars) }}
+              run: |
+                  node -e '
+                      const vars = JSON.parse(process.env.VARS);
+                      for (const [name, value] of Object.entries(vars))
+                          if (/^PUBLIC_|^PRIVATE_BUILD_TIME_STATUS_URL$/.test(name) && !/[\r\n]/.test(value))
+                              console.log(`${name}=${value}`);
+                  ' >> "$GITHUB_ENV"
+
+            - name: Toolchain id
+              id: toolchain
+              working-directory: frontend
+              run: |
+                  id=$(node --input-type=module -e '
+                      const { readToolchainInputs } = await import("./scripts/toolchain-id.mjs");
+                      console.log((await readToolchainInputs()).id);')
+                  echo "id=$id" >> "$GITHUB_OUTPUT"
+
+            # Same key as browser-compiler.yml, so each reuses the other's.
+            - name: Cache toolchain
+              uses: actions/cache@v4
+              with:
+                  path: frontend/public/toolchain
+                  key: browser-toolchain-${{ steps.toolchain.outputs.id }}
+
+            - name: Restore clangd.wasm
+              uses: actions/cache/restore@v4
+              with:
+                  path: clangd-wasm/clangd.wasm.gz
+                  key: tested-clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
+                  fail-on-cache-miss: true
+
+            # The root and frontend `build` scripts, minus the logo.
+            - name: Build
+              run: |
+                  bun run copy-docker
+                  cd frontend
+                  bunx wrangler types
+                  node scripts/prepare-toolchain.mjs --if-enabled
+                  node scripts/clangd.mjs
+                  bun run astro build
+
+            # After the build, which they ran alongside. Not the Docker images'
+            # workflows, which this deploy does not use.
+            - name: Wait for the push's checks
+              if: github.ref == 'refs/heads/main'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: .github/scripts/wait-for-workflows.sh ci.yml browser-compiler.yml
+
+            # After the build, so a failed build leaves the database alone.
+            # Previews share production's D1, so only main migrates it.
+            - name: D1 migrations
+              if: github.ref == 'refs/heads/main'
+              working-directory: frontend
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+              run: bunx wrangler d1 migrations apply D1 --remote
+
+            - name: Deploy
+              if: github.ref == 'refs/heads/main'
+              working-directory: frontend
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+              run: bunx wrangler deploy --message "${GITHUB_SHA::7}"
+
+            # Named after the branch, as Workers Builds did: fix/foo -> fix-foo.
+            - name: Preview
+              id: preview
+              if: github.ref != 'refs/heads/main'
+              working-directory: frontend
+              # pipefail: a failing wrangler fails the step despite the tee.
+              shell: bash
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  BRANCH: ${{ github.ref_name }}
+              run: |
+                  name=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-63 | sed -E 's/-+$//')
+                  bunx wrangler preview --name "$name" --message "${GITHUB_SHA::7}" 2>&1 | tee "$RUNNER_TEMP/preview.log"
+                  # Only the preview's own URLs, not the links in its warnings
+                  urls=$({ grep -oE 'https://[^ "]+(\.workers\.dev|\.doong\.me)' "$RUNNER_TEMP/preview.log" || true; } | sort -u)
+                  {
+                      echo "url=$(printf '%s\n' "$urls" | grep -m1 'doong\.me' || printf '%s\n' "$urls" | head -1)"
+                      echo "urls<<EOF"
+                      printf '%s\n' "$urls"
+                      echo "EOF"
+                  } >> "$GITHUB_OUTPUT"
+
+            - name: Comment on the pull request
+              if: github.ref != 'refs/heads/main' && steps.preview.outputs.url != ''
+              uses: actions/github-script@v7
+              env:
+                  URLS: ${{ steps.preview.outputs.urls }}
+              with:
+                  script: |
+                      const marker = "<!-- cpp-here-preview -->";
+                      const { owner, repo } = context.repo;
+                      const urls = process.env.URLS.trim().split("\n").filter(Boolean);
+                      const body = [
+                          marker,
+                          `**Preview** of ${context.sha.slice(0, 7)}:`,
+                          "",
+                          ...urls.map((url) => `- ${url}`),
+                      ].join("\n");
+                      const pulls = await github.rest.pulls.list({
+                          owner,
+                          repo,
+                          state: "open",
+                          head: `${owner}:${context.ref.replace("refs/heads/", "")}`,
+                      });
+                      for (const pull of pulls.data) {
+                          const comments = await github.paginate(
+                              github.rest.issues.listComments,
+                              { owner, repo, issue_number: pull.number },
+                          );
+                          const old = comments.find((c) => c.body?.startsWith(marker));
+                          if (old)
+                              await github.rest.issues.updateComment({
+                                  owner,
+                                  repo,
+                                  comment_id: old.id,
+                                  body,
+                              });
+                          else
+                              await github.rest.issues.createComment({
+                                  owner,
+                                  repo,
+                                  issue_number: pull.number,
+                                  body,
+                              });
+                      }
+
+    # A preview does not wait for these. Production's ran in `clangd`.
+    clangd-tests:
+        name: clangd tests
+        needs: clangd
+        if: >-
+            !cancelled() && github.ref != 'refs/heads/main' &&
+            needs.clangd.outputs.tested == 'true' &&
+            needs.clangd.outputs.editor-tested != 'true'
+        uses: ./.github/workflows/clangd-wasm.yml

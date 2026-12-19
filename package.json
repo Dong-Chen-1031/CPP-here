@@ -5,6 +5,7 @@
         "pin-builder": "git add builder/docker && tree=$(git write-tree --prefix=builder/docker/ | cut -c1-12) && perl -pi -e \"s/safe-cpp2wasm:tree-[0-9a-f]+/safe-cpp2wasm:tree-$tree/\" backend/services/build.py docker/docker-compose.yml docker/backend/docker-compose.yml && git add backend/services/build.py docker/docker-compose.yml docker/backend/docker-compose.yml && echo \"builder pin: safe-cpp2wasm:tree-$tree\"",
         "logo": "node frontend/src/lib/printLogo.js",
         "frontend": "npm run logo && cd frontend && npm run dev",
+        "clangd:download": "cd frontend && npm run clangd:download",
         "backend": "cd backend && python main.py",
         "dev": "NO_LOGO=true concurrently \"npm:frontend\" \"npm:backend\"",
         "build": "npm run copy-docker && npm run logo && cd frontend && npm run build",

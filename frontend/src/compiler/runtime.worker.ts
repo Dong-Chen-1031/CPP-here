@@ -6,6 +6,11 @@ const scope = globalThis as unknown as {
 };
 class OutputLimit extends Error {}
 class MemoryLimit extends Error {}
+// Line by line up to this much, so a timed-out program shows all it printed;
+// then in batches, since a message per line lagged the page.
+const LINE_BY_LINE_BYTES = 256 * 1024;
+const FLUSH_BYTES = 64 * 1024;
+const FLUSH_INTERVAL_MS = 50;
 let started = false;
 scope.onmessage = async ({ data }) => {
     if (started) return;
@@ -16,13 +21,17 @@ scope.onmessage = async ({ data }) => {
     let pendingType: "stdout" | "stderr" = "stdout";
     let pendingBytes = 0;
     let first = true;
+    let lastFlush = -Infinity;
     const flushPending = () => {
-        if (pending)
+        if (pending) {
             scope.postMessage({
                 type: pendingType,
                 content: pending,
                 byteLength: pendingBytes,
             });
+            // Only a flush that sends something starts a new interval
+            lastFlush = performance.now();
+        }
         pending = "";
         pendingBytes = 0;
     };
@@ -34,12 +43,18 @@ scope.onmessage = async ({ data }) => {
         }
         if (!bytes.length) return;
         total += bytes.length;
+        // Decided before the switch flush below, which restarts the interval
+        const due = performance.now() - lastFlush >= FLUSH_INTERVAL_MS;
         if (type !== pendingType) flushPending();
         pendingType = type;
         pending += decoders[type].decode(bytes, { stream: true });
         pendingBytes += bytes.length;
         // Bound the message queue when user code emits one character at a time.
-        if (first || pending.includes("\n") || pendingBytes >= 16 * 1024) {
+        if (
+            total <= LINE_BY_LINE_BYTES
+                ? first || pending.includes("\n") || pendingBytes >= 16 * 1024
+                : due || pendingBytes >= FLUSH_BYTES
+        ) {
             first = false;
             flushPending();
         }

@@ -6,13 +6,15 @@ import CodeMirror, {
 import { cpp } from "@/lib/cppLanguage";
 // import { oneDark } from "@codemirror/theme-one-dark";
 import { vscodeDarkInit } from "@uiw/codemirror-theme-vscode";
-import { EditorView } from "@codemirror/view";
+import { editorTooltips, positionCompletionInfo } from "@/lib/editorTooltips";
+import { EditorView, rectangularSelection } from "@codemirror/view";
 import {
     acceptCompletion,
     autocompletion,
     type CompletionContext,
     type CompletionResult,
 } from "@codemirror/autocomplete";
+import { linter } from "@codemirror/lint";
 import { Prec, StateEffect, type Extension } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { cppKeywords } from "../config/cppKeywords";
@@ -29,13 +31,21 @@ import { addErrorEffect, clearErrorsEffect, errorField } from "./Error";
 import { commandKeyPress } from "@/lib/utils";
 import { alertFormatFailed, formatCode } from "@/lib/format";
 import { editorFontSizeStore, editorTabSizeStore } from "@/store/configStore";
+import {
+    languageServiceCompletions,
+    useLanguageService,
+} from "@/service/languageService";
 
 type CppEditorProps = Omit<ReactCodeMirrorProps, "value" | "onChange"> & {
     defaultValue?: string;
     onChange?: (value: string) => void;
 };
 
-function cppCompletions(context: CompletionContext): CompletionResult | null {
+async function cppCompletions(
+    context: CompletionContext,
+): Promise<CompletionResult | null> {
+    const server = await languageServiceCompletions(context);
+    if (server !== undefined) return server;
     const word = context.matchBefore(/\w*/);
     if (!word || (word.from === word.to && !context.explicit)) return null;
     return {
@@ -46,8 +56,20 @@ function cppCompletions(context: CompletionContext): CompletionResult | null {
 
 const baseExtensions: Extension[] = [
     cpp(),
-    autocompletion({ override: [cppCompletions] }),
+    // Keeps clangd's diagnostics when the extensions are reconfigured.
+    linter(null),
+    autocompletion({
+        override: [cppCompletions],
+        positionInfo: positionCompletionInfo,
+    }),
+    // Over the vscode theme's popups
+    Prec.highest(editorTooltips),
     EditorView.lineWrapping,
+    // As in VS Code: Alt+click adds a cursor, Shift+Alt+drag selects a column.
+    EditorView.clickAddsSelectionRange.of((e) => e.altKey && !e.shiftKey),
+    rectangularSelection({
+        eventFilter: (e) => e.altKey && e.shiftKey && e.button === 0,
+    }),
     errorField,
     Prec.highest(
         keymap.of([
@@ -92,6 +114,8 @@ function CppEditor({
     const editorRef = useRef<ReactCodeMirrorRef | null>(null);
 
     const [isEditorReady, setIsEditorReady] = useState(false);
+    // Empty unless the language service is running.
+    const languageService = useLanguageService();
 
     useEffect(() => {
         if (!editorRef.current?.view) return;
@@ -180,14 +204,15 @@ function CppEditor({
     }, []);
 
     const allExtensions = useMemo(
-        () => [...baseExtensions, ...extensions],
-        [extensions],
+        () => [...baseExtensions, ...extensions, languageService],
+        [extensions, languageService],
     );
     const setup = useMemo(
         () => ({
             lineNumbers: true,
             foldGutter: true,
             highlightActiveLine: true,
+            rectangularSelection: false,
             tabSize: tabSize,
             ...(typeof basicSetup === "object" ? basicSetup : {}),
         }),

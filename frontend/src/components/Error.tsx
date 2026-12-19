@@ -43,8 +43,13 @@ class ErrorWidget extends WidgetType {
         const severity = this.severity;
         const fontSize = getDefaultStore().get(editorFontSizeStore);
 
-        wrap.className = `flex items-center gap-2.5 py-0 px-2 rounded-r-md border-l-[3px] ml-1.5 shadow-sm animate-in fade-in zoom-in-95 duration-200 `;
-        wrap.style.transitionProperty = "opacity, box-shadow, scale";
+        // Padding, not margin: CodeMirror measures a block widget without its
+        // margins, which would misalign the line numbers below.
+        wrap.className = "py-1";
+        const box = document.createElement("div");
+        box.className = `flex items-center gap-2.5 py-0 pl-3 pr-1 rounded-md border border-border bg-popover text-popover-foreground shadow-sm animate-in fade-in zoom-in-95 duration-200`;
+        box.style.transitionProperty = "opacity, box-shadow, scale";
+        wrap.appendChild(box);
         this.unsubFontSize?.();
         this.unsubFontSize = getDefaultStore().sub(editorFontSizeStore, () => {
             const fontSize = getDefaultStore().get(editorFontSizeStore);
@@ -56,85 +61,23 @@ class ErrorWidget extends WidgetType {
         });
         wrap.style.fontSize = `${fontSize}px`;
 
-        function makeIcon() {
-            const fontSize = getDefaultStore().get(editorFontSizeStore);
-            const iconClass = "";
-            const icons: Record<Severity, string> = {
-                error: `<svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="${iconClass}"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="lucide lucide-circle-x-icon lucide-circle-x"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="m15 9-6 6" />
-            <path d="m9 9 6 6" />
-          </svg>`,
-                warning: `<svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="${iconClass}"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="lucide lucide-circle-alert-icon lucide-circle-alert"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" x2="12" y1="8" y2="12" />
-            <line x1="12" x2="12.01" y1="16" y2="16" />
-          </svg>`,
-                info: `<svg
-            class="${iconClass}"
-            xmlns="http://www.w3.org/2000/svg"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="lucide lucide-info-icon lucide-info"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 16v-4" />
-            <path d="M12 8h.01" />
-          </svg>`,
-            };
-            const iconContainer = document.createElement("div");
-            iconContainer.className = "flex-shrink-0";
-            iconContainer.innerHTML = icons[severity];
-            return iconContainer;
-        }
-
-        const styles: Record<Severity, string> = {
-            error: "bg-destructive/10 border-destructive text-destructive",
-            warning: "bg-warning/10 border-warning text-warning",
-            info: "bg-blue-500/10 border-blue-500 text-blue-700",
+        const dotColours: Record<Severity, string> = {
+            error: "bg-destructive",
+            warning: "bg-warning",
+            info: "bg-[oklch(0.68_0.15_244)]",
         };
-
-        wrap.className += styles[severity];
+        const dot = document.createElement("span");
+        dot.className = `size-[7px] flex-shrink-0 rounded-full ${dotColours[severity]}`;
 
         const textWrap = document.createElement("div");
-        textWrap.className = "flex-1 leading-relaxed tracking-wide py-1";
+        textWrap.className = "flex-1 leading-relaxed py-1 whitespace-pre-wrap";
         textWrap.textContent = this.message;
 
         const actionWrap = document.createElement("div");
-        actionWrap.className = "flex items-center ml-2 space-x-1 ";
+        actionWrap.className = "flex items-center ml-2 space-x-1";
         const copyBtn = document.createElement("div");
         copyBtn.className =
-            "flex-shrink-0 cursor-pointer opacity-50 hover:opacity-100 transition-opacity px-1";
+            "flex-shrink-0 cursor-pointer text-muted-foreground hover:text-foreground transition-colors px-1";
         const copy = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy-icon lucide-copy "><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
         copyBtn.innerHTML = copy;
         copyBtn.onclick = async (e) => {
@@ -168,7 +111,7 @@ class ErrorWidget extends WidgetType {
 
         const closeBtn = document.createElement("div");
         closeBtn.className =
-            "flex-shrink-0 cursor-pointer opacity-50 hover:opacity-100 transition-opacity px-1 ";
+            "flex-shrink-0 cursor-pointer text-muted-foreground hover:text-foreground transition-colors px-1";
         closeBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-icon lucide-x "><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 
         closeBtn.onclick = (e) => {
@@ -194,9 +137,9 @@ class ErrorWidget extends WidgetType {
         actionWrap.appendChild(copyBtn);
         actionWrap.appendChild(closeBtn);
 
-        wrap.appendChild(makeIcon());
-        wrap.appendChild(textWrap);
-        wrap.appendChild(actionWrap);
+        box.appendChild(dot);
+        box.appendChild(textWrap);
+        box.appendChild(actionWrap);
         wrap.querySelectorAll("svg").forEach((icon) => {
             icon.style.width = `${fontSize * 1.3}px`;
             // icon.style.height = `${fontSize * 2}px`;
@@ -244,14 +187,12 @@ export const errorField = StateField.define<DecorationSet>({
                     side: 1,
                     block: true,
                 });
-                const underlineMark = Decoration.mark({
-                    attributes: { class: `cm-error-highlight-${severity}` },
+                // The whole line, edge to edge, not only its text.
+                const lineMark = Decoration.line({
+                    attributes: { class: `cm-error-line-${severity}` },
                 });
                 underlines = underlines.update({
-                    add: [
-                        underlineMark.range(line.from, line.to),
-                        deco.range(line.to),
-                    ],
+                    add: [lineMark.range(line.from), deco.range(line.to)],
                 });
             } else if (e.is(clearErrorsEffect)) {
                 underlines = Decoration.none;

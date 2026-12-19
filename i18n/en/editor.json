@@ -206,6 +206,22 @@
             "downloading": "Downloading: {{progress}}%.",
             "downloaded": "Downloaded."
         },
+        "languageFeatures": "Errors and Completions",
+        "languageFeaturesDesc": "Checks your code and suggests completions as you type, with clangd on this device (a further 9 MB download after the in-browser compiler).",
+        "languageFeaturesStatus": {
+            "slowDevice": "Off by default on this device (fewer than 4 cores or 4 GB of memory). You can still turn it on.",
+            "needsCompiler": "Needs the in-browser compiler (about 26 MB).",
+            "downloadCompiler": "Download now",
+            "compilerDownloading": "Downloading the in-browser compiler: {{progress}}%. Starts when it is done.",
+            "saveData": "Data saver is on, so clangd (about 9 MB) is not downloaded automatically.",
+            "download": "Download now",
+            "downloading": "Downloading clangd: {{progress}}%.",
+            "downloadingSize": "Downloading clangd: {{size}} MB.",
+            "starting": "Starting clangd…",
+            "ready": "Running.",
+            "failed": "clangd failed to load.",
+            "retry": "Retry"
+        },
         "moreInfo": "More info"
     },
     "resize": {
@@ -214,13 +230,9 @@
         "movedDescription": "Please use the new url cpp.doong.me"
     },
     "run": {
-        "errorTitle": "Error",
-        "errorDescription": "An error occurred. Please check output for details.",
         "runtimeErrorIn": "Runtime Error in {{testCaseName}}",
         "runtimeErrorTitle": "Runtime Error",
         "runtimeErrorDescription": "An error occurred during code execution. Please check output for details.",
-        "buildFailedTitle": "Compilation Failed",
-        "buildFailedDescription": "Failed to compile the code. Please check output for details.",
         "buildFailedOutput": "Compilation failed with errors:",
         "noTestCasesTitle": "No Test Cases",
         "noTestCasesDescription": "There are no test cases to run. Please add some test cases first.",

@@ -139,6 +139,15 @@ export function effectiveCompilerMode(getter: Getter = get): CompilerMode {
         : "server";
 }
 
+/** The server has C++ exceptions, and auto mode falls back to it for them. */
+export const exceptionsAvailableStore = atom((getter) => {
+    const mode = effectiveCompilerMode(getter);
+    return (
+        mode === "server" ||
+        (mode === "auto" && !getter(serverUnavailableStore))
+    );
+});
+
 interface NavigatorHints {
     deviceMemory?: number;
     connection?: {
@@ -150,7 +159,7 @@ interface NavigatorHints {
 }
 
 /** Clang in WebAssembly needs a few cores and some memory to be usable. */
-function deviceCanCompile() {
+export function deviceCanCompile() {
     if (typeof navigator === "undefined") return false;
     const { deviceMemory } = navigator as Navigator & NavigatorHints;
     return (
@@ -160,7 +169,7 @@ function deviceCanCompile() {
 }
 
 /** About 26 MB: only on a capable device with a fast, unmetered connection. */
-function canDownloadInBackground() {
+export function canDownloadInBackground() {
     if (!deviceCanCompile()) return false;
     const { connection } = navigator as Navigator & NavigatorHints;
     if (connection)

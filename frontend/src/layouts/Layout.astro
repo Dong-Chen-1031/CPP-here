@@ -79,7 +79,11 @@ const ogLocale = htmlLang === "en" ? "en_US" : htmlLang.replace("-", "_");
                     // dev server also needs its HMR socket and module fetches.
                     const connect = dev
                         ? ["'self'", "ws:", "wss:"]
-                        : [origin + "/toolchain/", origin + "/_astro/"];
+                        : [
+                              origin + "/toolchain/",
+                              origin + "/clangd/",
+                              origin + "/_astro/",
+                          ];
                     const meta = document.createElement("meta");
                     meta.httpEquiv = "Content-Security-Policy";
                     meta.content = [

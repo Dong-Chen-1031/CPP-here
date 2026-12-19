@@ -58,7 +58,7 @@ export const isMac =
 
 export const commandKeyIcon = isMac ? "⌘" : "Ctrl";
 
-export const commandKeyPress = (e: KeyboardEvent) =>
+export const commandKeyPress = (e: KeyboardEvent | MouseEvent) =>
     isMac ? e.metaKey : e.ctrlKey;
 
 export const optionsKeyIcon = isMac ? "⌥" : "Alt";

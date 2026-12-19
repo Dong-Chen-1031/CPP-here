@@ -53,7 +53,7 @@ export function ShareReceiveDialog() {
             setShowDialog(true);
             // Kept in privacy mode: turning it off reloads the page, which
             // then offers the shared code again.
-            if (!privacyMode) history.replaceState(null, "", "/editor");
+            if (!privacyMode) history.replaceState(null, "", "/editor/");
         }
     }, []);
 

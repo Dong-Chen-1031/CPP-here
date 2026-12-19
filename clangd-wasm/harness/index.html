@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset="utf-8"><title>clangd wasi</title>
+<script type="module">
+const w = new Worker("./worker.mjs", { type: "module" });
+window.run = (scenario) => new Promise((res) => { w.onmessage = (e) => res(e.data); w.onerror = (e) => res({ ok: false, out: `ERROR ${e.message}` }); w.postMessage({ scenario }); });
+</script>

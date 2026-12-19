@@ -47,16 +47,32 @@ export async function deleteOldToolchains() {
             await caches.delete(name);
 }
 
+/** Drops clangd.wasm files (public/clangd/<id>/) other than `current`. */
+export async function deleteOldClangd(current: string) {
+    const cache = await openToolchainCache();
+    if (!cache) return;
+    for (const request of await cache.keys())
+        if (request.url.includes("/clangd/") && request.url !== current)
+            await cache.delete(request);
+}
+
+/** Bytes so far, and the total (0 if unknown); equal on the last call. */
+export type DownloadProgress = (loaded: number, total: number) => void;
+
 /** Fetches a toolchain file from the cache, storing it there on a miss. */
-export async function fetchToolchainFile(url: string): Promise<Response> {
+export async function fetchToolchainFile(
+    url: string,
+    onProgress?: DownloadProgress,
+): Promise<Response> {
     const cache = await openToolchainCache();
     const hit = await cache?.match(url);
     if (hit) return hit;
-    const response = await fetch(url);
+    let response = await fetch(url);
     if (!response.ok)
         throw new Error(
             `Toolchain download failed (${response.status}): ${url}`,
         );
+    if (onProgress) response = await readWithProgress(response, onProgress);
     if (!cache) return response;
     // Stored from a Blob: putting a clone of the streamed response took Chrome
     // seconds to commit after the body was read, and closing the page before
@@ -71,6 +87,30 @@ export async function fetchToolchainFile(url: string): Promise<Response> {
     const body = await response.blob();
     cache.put(url, new Response(body, init)).catch(() => {});
     return new Response(body, init);
+}
+
+async function readWithProgress(
+    response: Response,
+    onProgress: DownloadProgress,
+): Promise<Response> {
+    const total = Number(response.headers.get("Content-Length")) || 0;
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let loaded = 0;
+    onProgress(0, total);
+    const reader = response.body!.getReader();
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        loaded += value.byteLength;
+        onProgress(loaded, total);
+    }
+    // The length may have been unknown or wrong.
+    onProgress(loaded, loaded);
+    return new Response(new Blob(chunks), {
+        status: response.status,
+        headers: response.headers,
+    });
 }
 
 export async function cacheToolchainFile(

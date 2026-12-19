@@ -49,6 +49,14 @@
             defaults: "2026-01-30",
             ui_host: "https://us.posthog.com",
             tracing_headers: [apiHostname, "localhost"],
+            // Count /editor and /editor/ as one page.
+            before_send: (event) => {
+                const properties = event?.properties;
+                const pathname = properties?.$pathname;
+                if (typeof pathname === "string" && !pathname.endsWith("/"))
+                    properties!.$pathname = pathname + "/";
+                return event;
+            },
         });
 
         // Same class at runtime; the two bundles just ship separate,

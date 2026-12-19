@@ -48,7 +48,16 @@ export const outputStore = atomWithStorage<OutputCase[]>("output", []);
 let pendingChunks: Omit<outputChunkDB, "id">[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
+// outputStore also holds cases that have not printed yet (Run all).
+const casesWithOutput = new Set<string>();
+
+/** Whether anything was written for this case since the output was cleared. */
+export function hasOutputChunks(testCaseId: string) {
+    return casesWithOutput.has(testCaseId);
+}
+
 export function addOutputChunk(testCaseId: string, chunk: OutputChunk) {
+    casesWithOutput.add(testCaseId);
     pendingChunks.push({
         testCaseId,
         type: chunk.type,
@@ -145,6 +154,7 @@ export async function clearOutputBuffer() {
         flushTimer = null;
     }
     pendingChunks = [];
+    casesWithOutput.clear();
     await enqueueWrite(() => outputdb.outputChunks.clear()).catch((e) =>
         console.error("Could not clear output", e),
     );
