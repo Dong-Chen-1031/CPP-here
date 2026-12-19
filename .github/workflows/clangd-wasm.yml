@@ -12,9 +12,11 @@ on:
             - "frontend/scripts/clangd.mjs"
             - "frontend/test/browser/clangd.*"
             - ".github/workflows/clangd-wasm.yml"
+            - ".github/scripts/find-clangd-artifact.sh"
     workflow_dispatch:
 
 permissions:
+    actions: read
     contents: read
 
 jobs:
@@ -36,8 +38,24 @@ jobs:
                   path: clangd-wasm/clangd.wasm
                   key: clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
 
-            - name: Install build tools
+            # Caches are per branch.
+            - name: Reuse a build of the same sources
+              id: reuse
               if: steps.cache.outputs.cache-hit != 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  NAME: ${{ steps.cache.outputs.cache-primary-key }}
+              run: |
+                  found=$(.github/scripts/find-clangd-artifact.sh "$NAME")
+                  if [ -z "$found" ]; then exit 0; fi
+                  id=${found%% *}
+                  gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/clangd.zip"
+                  unzip -o "$RUNNER_TEMP/clangd.zip" -d "$RUNNER_TEMP/clangd"
+                  gunzip -c "$RUNNER_TEMP/clangd/clangd.wasm.gz" > clangd-wasm/clangd.wasm
+                  echo "reused=true" >> "$GITHUB_OUTPUT"
+
+            - name: Install build tools
+              if: steps.cache.outputs.cache-hit != 'true' && steps.reuse.outputs.reused != 'true'
               run: |
                   sudo apt-get update
                   sudo apt-get install -y ninja-build clang
@@ -46,7 +64,7 @@ jobs:
                   echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
             - name: Build
-              if: steps.cache.outputs.cache-hit != 'true'
+              if: steps.cache.outputs.cache-hit != 'true' && steps.reuse.outputs.reused != 'true'
               env:
                   CC: clang
                   CXX: clang++

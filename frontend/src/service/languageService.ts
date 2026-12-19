@@ -37,7 +37,7 @@ import {
 /** PostHog flag; on (true or "on") shows the feature. */
 export const LANGUAGE_SERVICE_FLAG = "editor-language-service";
 const FILE_URI = "file:///main.cpp";
-// The first request loads clangd and builds the preamble (2-4 s).
+// The first request waits for the preamble (2-4 s).
 const REQUEST_TIMEOUT_MS = 20_000;
 
 const store = getDefaultStore();
@@ -89,20 +89,27 @@ function capture(event: string, properties: Record<string, unknown>) {
     window.posthog?.capture(event, properties);
 }
 
-function start(
-    std: string,
-    clangd: string,
-): {
-    client: LSPClient;
-    stop: () => void;
-} {
+/** Connects only once clangd has loaded, so loading can't time out requests. */
+function start(clangd: string, onReady: (client: LSPClient) => void) {
     const worker = new Worker(
         new URL("../compiler/clangd.worker.ts", import.meta.url),
         { type: "module" },
     );
     const handlers = new Set<(message: string) => void>();
+    let client: LSPClient | undefined;
     worker.addEventListener("message", ({ data }: MessageEvent<string>) => {
-        for (const handler of handlers) handler(data);
+        if (client) {
+            for (const handler of handlers) handler(data);
+            return;
+        }
+        if (JSON.parse(data).method !== "cppHere/loaded") return;
+        client = new LSPClient({
+            rootUri: "file:///",
+            initializationOptions: { std: store.get(cppVersionStore) },
+            timeout: REQUEST_TIMEOUT_MS,
+            extensions: [serverDiagnostics(), signatureHelp()],
+        }).connect(transport);
+        onReady(client);
     });
     worker.addEventListener("error", (event) => {
         console.warn("Editor language service failed:", event.message);
@@ -117,22 +124,16 @@ function start(
         subscribe: (handler) => handlers.add(handler),
         unsubscribe: (handler) => handlers.delete(handler),
     };
-    const client = new LSPClient({
-        rootUri: "file:///",
-        initializationOptions: {
-            base: toolchainBase(),
-            std,
-            clangd,
-        },
-        timeout: REQUEST_TIMEOUT_MS,
-        extensions: [serverDiagnostics(), signatureHelp()],
-    }).connect(transport);
-    return {
-        client,
-        stop: () => {
-            client.disconnect();
-            worker.terminate();
-        },
+    worker.postMessage(
+        JSON.stringify({
+            jsonrpc: "2.0",
+            method: "cppHere/load",
+            params: { base: toolchainBase(), clangd },
+        }),
+    );
+    return () => {
+        client?.disconnect();
+        worker.terminate();
     };
 }
 
@@ -144,33 +145,33 @@ export function useLanguageService(): Extension {
     const [extension, setExtension] = useState(NONE);
     useEffect(() => {
         if (!active) return;
-        let service: ReturnType<typeof start> | undefined;
+        let stop = () => {};
         let unsubscribe = () => {};
         let stopped = false;
         clangdUrl().then((clangd) => {
             if (stopped || !clangd) return;
-            const running = start(store.get(cppVersionStore), clangd);
-            service = running;
-            setExtension([
-                running.client.plugin(FILE_URI, "cpp"),
-                hoverTooltips(),
-                keymap.of([
-                    ...jumpToDefinitionKeymap,
-                    ...findReferencesKeymap,
-                    ...renameKeymap,
-                ]),
-            ]);
-            unsubscribe = store.sub(cppVersionStore, () =>
-                running.client.notification("cppHere/setStandard", {
-                    std: store.get(cppVersionStore),
-                }),
-            );
+            stop = start(clangd, (client) => {
+                setExtension([
+                    client.plugin(FILE_URI, "cpp"),
+                    hoverTooltips(),
+                    keymap.of([
+                        ...jumpToDefinitionKeymap,
+                        ...findReferencesKeymap,
+                        ...renameKeymap,
+                    ]),
+                ]);
+                unsubscribe = store.sub(cppVersionStore, () =>
+                    client.notification("cppHere/setStandard", {
+                        std: store.get(cppVersionStore),
+                    }),
+                );
+            });
         });
         return () => {
             stopped = true;
             unsubscribe();
             setExtension(NONE);
-            service?.stop();
+            stop();
         };
     }, [active]);
     return extension;

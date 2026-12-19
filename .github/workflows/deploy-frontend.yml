@@ -24,6 +24,7 @@ on:
             - "package.json"
             - "bun.lock"
             - ".github/workflows/deploy-frontend.yml"
+            - ".github/scripts/find-clangd-artifact.sh"
     workflow_dispatch:
     # Redeploy once clangd-wasm.yml (hours) finishes on main.
     workflow_run:
@@ -118,17 +119,17 @@ jobs:
                   NAME: clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
                   PRODUCTION: ${{ github.ref == 'refs/heads/main' }}
               run: |
-                  artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
-                      --jq '[.artifacts[] | select((.expired | not) and (.name | startswith("clangd-wasm-")))]')
-                  id=$(jq -r --arg name "$NAME" '[.[] | select(.name == $name)][0].id // empty' <<<"$artifacts")
-                  if [ -z "$id" ]; then
+                  found=$(.github/scripts/find-clangd-artifact.sh "$NAME")
+                  if [ -z "$found" ]; then
                       if [ -f clangd-wasm/clangd.wasm ]; then
                           echo "::warning::No clangd.wasm built from these sources ($NAME) yet: deploying an older one (${{ steps.clangd.outputs.cache-matched-key }}). clangd-wasm.yml builds it."
                           exit 0
                       fi
-                      # Newest first.
-                      id=$(jq -r '.[0].id // empty' <<<"$artifacts")
-                      if [ -z "$id" ]; then
+                      # Other branches may carry trial patches.
+                      main=
+                      if [ "$PRODUCTION" = true ]; then main=--main; fi
+                      found=$(.github/scripts/find-clangd-artifact.sh $main --newest)
+                      if [ -z "$found" ]; then
                           if [ "$PRODUCTION" = true ]; then
                               echo "::error::No clangd.wasm at all: the editor would have no errors and completions as you type. Run clangd-wasm.yml on main first."
                               exit 1
@@ -136,8 +137,9 @@ jobs:
                           echo "::warning::No clangd.wasm at all: deploying without clangd. clangd-wasm.yml builds it."
                           exit 0
                       fi
-                      echo "::warning::No clangd.wasm built from these sources ($NAME) yet: deploying an older one ($(jq -r '.[0].name' <<<"$artifacts")). clangd-wasm.yml builds it."
+                      echo "::warning::No clangd.wasm built from these sources ($NAME) yet: deploying an older one (${found#* }). clangd-wasm.yml builds it."
                   fi
+                  id=${found%% *}
                   # scripts/clangd.mjs prefers clangd.wasm to the artifact's .gz.
                   rm -f clangd-wasm/clangd.wasm
                   gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/clangd.zip"

@@ -294,8 +294,30 @@ async function load(base: string, url: string): Promise<Exports> {
     return exports;
 }
 
+function startLoading(base: string, url: string) {
+    if (loading) return;
+    loading = true;
+    load(base, url).then(
+        (exports) => {
+            clangd = exports;
+            post({ jsonrpc: "2.0", method: "cppHere/loaded" });
+            schedulePump();
+        },
+        (error) => {
+            // Thrown out of the worker, like a trap.
+            setTimeout(() => {
+                throw error;
+            });
+        },
+    );
+}
+
 scope.onmessage = ({ data }) => {
     const message = JSON.parse(data) as Message;
+    if (message.method === "cppHere/load") {
+        startLoading(message.params.base, message.params.clangd);
+        return;
+    }
     // Typing goes on: diagnostics wait until it stops.
     if (diagnosticsTimer !== undefined) {
         clearTimeout(diagnosticsTimer);
@@ -321,8 +343,7 @@ scope.onmessage = ({ data }) => {
                 },
             },
         });
-    } else if (message.method === "initialize" && !loading) {
-        loading = true;
+    } else if (message.method === "initialize") {
         const {
             base,
             std,
@@ -330,19 +351,7 @@ scope.onmessage = ({ data }) => {
         } = message.params.initializationOptions ?? {};
         message.params.initializationOptions = { fallbackFlags: flags(std) };
         queue.push(message);
-        load(base, url).then(
-            (exports) => {
-                clangd = exports;
-                schedulePump();
-            },
-            (error) => {
-                // Thrown out of the worker, like a trap.
-                setTimeout(() => {
-                    throw error;
-                });
-            },
-        );
-        return;
+        if (url) startLoading(base, url);
     } else {
         queue.push(message);
     }
