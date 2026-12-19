@@ -233,6 +233,12 @@ The site is built with a `clangd.wasm` (`../clangd-wasm/`, built by
 `build.sh` or downloaded from the `clangd.wasm` workflow's artifact), which
 `src/compiler/clangd.worker.ts` runs.
 
+`npm run dev` and the builds download the tested one for these sources when
+there is none yet, or when the sources changed (`scripts/download-clangd.mjs`).
+That needs `jq` and the GitHub CLI, logged in (`gh auth login`); without them
+the site runs without clangd. A `clangd.wasm` or `clangd.wasm.gz` you put there
+yourself is kept; `npm run clangd:download` replaces the latter. CI skips this.
+
 Deploys (`.github/workflows/deploy-frontend.yml`) take the `clangd.wasm` that
 `clangd-wasm.yml` built from the same `build.sh` and `clangd-wasi.patch`, once
 its tests passed: from its cache (`tested-clangd-wasm-<hash>`), else from its

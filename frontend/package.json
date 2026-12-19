@@ -3,15 +3,16 @@
     "type": "module",
     "version": "0.0.1",
     "scripts": {
-        "dev": "wrangler types && wrangler d1 migrations apply D1 --local && node scripts/prepare-toolchain.mjs --if-enabled && node scripts/clangd.mjs && astro dev --host",
-        "build": "wrangler types && node scripts/prepare-toolchain.mjs --if-enabled && node scripts/clangd.mjs && astro build",
-        "build:static": "wrangler types && node scripts/prepare-toolchain.mjs --if-enabled && node scripts/clangd.mjs && astro build && shx rm -rf .dist-tmp && shx mv dist/client .dist-tmp && shx rm -rf dist && shx mv .dist-tmp dist",
+        "dev": "wrangler types && wrangler d1 migrations apply D1 --local && node scripts/prepare-toolchain.mjs --if-enabled && node scripts/download-clangd.mjs --if-needed && node scripts/clangd.mjs && astro dev --host",
+        "build": "wrangler types && node scripts/prepare-toolchain.mjs --if-enabled && node scripts/download-clangd.mjs --if-needed && node scripts/clangd.mjs && astro build",
+        "build:static": "wrangler types && node scripts/prepare-toolchain.mjs --if-enabled && node scripts/download-clangd.mjs --if-needed && node scripts/clangd.mjs && astro build && shx rm -rf .dist-tmp && shx mv dist/client .dist-tmp && shx rm -rf dist && shx mv .dist-tmp dist",
         "preview": "astro preview",
         "astro": "astro",
         "cf-typegen": "wrangler types",
-        "deploy": "wrangler d1 migrations apply D1 --remote && node scripts/prepare-toolchain.mjs --if-enabled && node scripts/clangd.mjs && astro build && wrangler deploy",
-        "deploy:preview": "node scripts/prepare-toolchain.mjs --if-enabled && node scripts/clangd.mjs && astro build && wrangler preview",
+        "deploy": "wrangler d1 migrations apply D1 --remote && node scripts/prepare-toolchain.mjs --if-enabled && node scripts/download-clangd.mjs --if-needed && node scripts/clangd.mjs && astro build && wrangler deploy",
+        "deploy:preview": "node scripts/prepare-toolchain.mjs --if-enabled && node scripts/download-clangd.mjs --if-needed && node scripts/clangd.mjs && astro build && wrangler preview",
         "toolchain": "node scripts/prepare-toolchain.mjs && node scripts/clangd.mjs",
+        "clangd:download": "node scripts/download-clangd.mjs",
         "test:browser": "node test/browser/run.mjs"
     },
     "dependencies": {

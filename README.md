@@ -72,6 +72,10 @@ npm run frontend
 > Every setting works out of the box. To change one, copy `frontend/.env.example` to
 > `frontend/.env` — each variable is documented inline with its default and whether it is
 > read at build time or at runtime.
+>
+> Errors and completions as you type need clangd, which is downloaded on the first run if the
+> [GitHub CLI](https://cli.github.com) (logged in) and `jq` are installed. To get it later, run
+> `bun run clangd:download` and restart.
 
 ### Backend
 

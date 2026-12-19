@@ -84,6 +84,9 @@ npm run frontend
 > [!TIP]
 > 所有設定都有可用的預設值。要調整的話，把 `frontend/.env.example` 複製成 `frontend/.env`，
 > 檔案內每個變數都附有說明、預設值，以及它是在 build time 還是 runtime 被讀取。
+>
+> 即時錯誤與補全需要 clangd。如果已安裝 [GitHub CLI](https://cli.github.com)（並登入）和 `jq`，第一次執行時會自動下載。
+> 之後要補裝的話，執行 `bun run clangd:download` 再重新啟動。
 
 ### 後端
 推薦使用 Python 3.14 + UV
