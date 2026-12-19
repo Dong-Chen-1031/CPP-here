@@ -21,7 +21,8 @@ jobs:
             - name: Enable auto-merge
               if: steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch'
               env:
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  # Not GITHUB_TOKEN: a merge by it starts no workflows, so nothing deploys.
+                  GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
                   PR_ID: ${{ github.event.pull_request.node_id }}
                   DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
               run: |
@@ -44,6 +45,6 @@ jobs:
                   if ! gh api graphql \
                       -f query='mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) { clientMutationId } }' \
                       -f id="$PR_ID"; then
-                      echo "::error::Could not turn on auto-merge. Check that \"Allow auto-merge\" is on and that main requires the \"All checks\" status check."
+                      echo "::error::Could not turn on auto-merge. Check that \"Allow auto-merge\" is on, that main requires the \"All checks\" status check, and that the AUTO_MERGE_TOKEN secret (Dependabot) has not expired."
                       exit 1
                   fi
