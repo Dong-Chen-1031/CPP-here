@@ -4,7 +4,6 @@ import {
     PRIVATE_BUILDER_NODE_ENDPOINT,
     PRIVATE_BUILDER_NODE_KEY,
 } from "astro:env/server";
-import { env } from "cloudflare:workers";
 import { countLines, recordBuild } from "@/lib/server/stats";
 
 export const prerender = false;
@@ -63,16 +62,10 @@ export const buildAPI = makeAPI({
         });
 
         if (!res.ok) {
-            env.ANALYTICS.writeDataPoint({
-                blobs: [
-                    "build",
-                    cppVersion,
-                    "error",
-                    res.status.toString(),
-                    res.statusText,
-                ],
-                doubles: [1],
-                indexes: [crypto.randomUUID()],
+            console.error("Builder node returned an error:", {
+                cppVersion,
+                status: res.status,
+                statusText: res.statusText,
             });
             return reply(
                 {
