@@ -83,6 +83,7 @@
     "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
+        "redact_query_string": false,
         "logs": {
             "enabled": true,
             "head_sampling_rate": 1,
@@ -95,6 +96,9 @@
             "persist": true,
             "head_sampling_rate": 1,
             "destinations": ["posthog"],
+        },
+        "issue_detection": {
+            "enabled": true,
         },
     },
 }
