@@ -1,3 +1,4 @@
+// Keep ANALYTICS.md in step with the events here.
 // Not named "analytics": tracker blockers match chunks with such names.
 import { getDefaultStore } from "jotai";
 import i18next from "i18next";
