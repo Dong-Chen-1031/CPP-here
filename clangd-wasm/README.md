@@ -19,7 +19,7 @@ The source is the same LLVM as the site's compiler (`@yowasp/clang`
 
 You rarely need to build it yourself: the `clangd.wasm` workflow
 (`.github/workflows/clangd-wasm.yml`) builds and tests it whenever
-`build.sh` or the patch changes, and deploys use its output. See
+`build.sh` or the patch changes, and deploys wait for its output. See
 `frontend/LOCAL-COMPILER.md`, "clangd".
 
 ## What the patch changes

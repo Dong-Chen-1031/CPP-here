@@ -6,8 +6,10 @@ name: Deploy Frontend
 #   main             -> D1 migrations, then wrangler deploy
 #   any other branch -> wrangler preview, and its URLs on the open PR
 #
+# A deploy waits for clangd-wasm.yml: hours when clangd.wasm has to be built.
+#
 # Setup (repository Settings):
-#   - Variables: CLOUDFLARE_ACCOUNT_ID (unset skips the job), and the build's
+#   - Variables: CLOUDFLARE_ACCOUNT_ID (unset skips the deploy), and the build's
 #     PUBLIC_* and PRIVATE_BUILD_TIME_STATUS_URL (see frontend/.env.example).
 #   - Environments "production" (main only) and "preview", each with the
 #     secret CLOUDFLARE_API_TOKEN (Edit Cloudflare Workers, plus D1 Edit).
@@ -21,21 +23,13 @@ on:
             - "frontend/**"
             - "docker/**"
             - "builder/docker/inner/bits/**"
+            - "clangd-wasm/**"
             - "package.json"
             - "bun.lock"
             - ".github/workflows/deploy-frontend.yml"
+            - ".github/workflows/clangd-wasm.yml"
             - ".github/scripts/find-clangd-artifact.sh"
     workflow_dispatch:
-    # Redeploy once clangd-wasm.yml (hours) finishes on main.
-    workflow_run:
-        workflows: ["clangd.wasm"]
-        types: [completed]
-        branches: [main]
-
-# A newer push cancels the branch's older preview; production deploys queue.
-concurrency:
-    group: deploy-frontend-${{ github.ref }}
-    cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
     actions: read
@@ -43,14 +37,28 @@ permissions:
     pull-requests: write
 
 jobs:
+    clangd:
+        name: clangd
+        uses: ./.github/workflows/clangd-wasm.yml
+        with:
+            ready: true
+        # One at a time, so the next run finds this one's build.
+        concurrency:
+            group: clangd-wasm-${{ github.ref }}
+            cancel-in-progress: false
+
     deploy:
         name: ${{ github.ref == 'refs/heads/main' && 'Deploy' || 'Preview' }}
-        # workflow_run: only a successful clangd.wasm build of a push to main.
+        needs: clangd
         if: >-
-            vars.CLOUDFLARE_ACCOUNT_ID != '' && (github.event_name != 'workflow_run' ||
-            (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+            !cancelled() && needs.clangd.result != 'failure' && needs.clangd.result != 'cancelled' &&
+            vars.CLOUDFLARE_ACCOUNT_ID != ''
         runs-on: ubuntu-latest
         timeout-minutes: 30
+        # A newer push cancels the branch's older preview; production deploys queue.
+        concurrency:
+            group: deploy-frontend-${{ github.ref }}
+            cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
         environment:
             name: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
             url: ${{ github.ref == 'refs/heads/main' && 'https://cpp.doong.me' || steps.preview.outputs.url }}
@@ -102,45 +110,12 @@ jobs:
                   path: frontend/public/toolchain
                   key: browser-toolchain-${{ steps.toolchain.outputs.id }}
 
-            # The tested build, else the newest older one.
             - name: Restore clangd.wasm
-              id: clangd
               uses: actions/cache/restore@v4
               with:
                   path: clangd-wasm/clangd.wasm.gz
                   key: tested-clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
-                  restore-keys: tested-clangd-wasm-
-
-            - name: Download clangd.wasm
-              if: steps.clangd.outputs.cache-hit != 'true'
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  NAME: clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
-                  PRODUCTION: ${{ github.ref == 'refs/heads/main' }}
-              run: |
-                  # Production only takes builds from main.
-                  main=
-                  if [ "$PRODUCTION" = true ]; then main=--main; fi
-                  found=$(.github/scripts/find-clangd-artifact.sh $main --tested "$NAME")
-                  if [ -z "$found" ]; then
-                      if [ -f clangd-wasm/clangd.wasm.gz ]; then
-                          echo "::warning::No tested clangd.wasm built from these sources ($NAME) yet: deploying an older one (${{ steps.clangd.outputs.cache-matched-key }}). clangd-wasm.yml builds it."
-                          exit 0
-                      fi
-                      found=$(.github/scripts/find-clangd-artifact.sh $main --tested --newest)
-                      if [ -z "$found" ]; then
-                          if [ "$PRODUCTION" = true ]; then
-                              echo "::error::No tested clangd.wasm at all: the editor would have no errors and completions as you type. Run clangd-wasm.yml on main first."
-                              exit 1
-                          fi
-                          echo "::warning::No tested clangd.wasm at all: deploying without clangd. clangd-wasm.yml builds it."
-                          exit 0
-                      fi
-                      echo "::warning::No tested clangd.wasm built from these sources ($NAME) yet: deploying an older one (${found#* }). clangd-wasm.yml builds it."
-                  fi
-                  id=${found%% *}
-                  gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/clangd.zip"
-                  unzip -o "$RUNNER_TEMP/clangd.zip" -d clangd-wasm
+                  fail-on-cache-miss: true
 
             # The root and frontend `build` scripts, minus the logo.
             - name: Build
@@ -233,3 +208,12 @@ jobs:
                                   body,
                               });
                       }
+
+    # The deploy does not wait for these.
+    clangd-tests:
+        name: clangd tests
+        needs: clangd
+        if: >-
+            !cancelled() && needs.clangd.outputs.tested == 'true' &&
+            needs.clangd.outputs.editor-tested != 'true'
+        uses: ./.github/workflows/clangd-wasm.yml

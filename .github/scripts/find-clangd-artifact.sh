@@ -25,13 +25,15 @@ candidates=$(gh api --paginate "$query" --jq '.artifacts[]' | jq -rs '
 
 while read -r id run name; do
     [ -n "$id" ] || continue
-    if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --argjson main "$main" --argjson tested "$tested" '
+    if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --argjson main "$main" '
         .repository.id == .head_repository.id
         and (.event == "push" or .event == "workflow_dispatch")
-        and .path == ".github/workflows/clangd-wasm.yml"
+        and (.path | IN(".github/workflows/clangd-wasm.yml", ".github/workflows/deploy-frontend.yml"))
         and .actor.login != "dependabot[bot]"
-        and (($main | not) or .head_branch == "main")
-        and (($tested | not) or .conclusion == "success")' >/dev/null; then
+        and (($main | not) or .head_branch == "main")' >/dev/null &&
+        # --tested: the editor job passed.
+        { [ "$tested" = false ] || gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" | jq -e '
+            any(.jobs[]; (.name | endswith("Editor language service on clangd")) and .conclusion == "success")' >/dev/null; }; then
         echo "$id $name"
         exit 0
     fi

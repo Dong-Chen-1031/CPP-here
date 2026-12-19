@@ -2,17 +2,21 @@ name: clangd.wasm
 
 # Builds clangd.wasm (clangd-wasm/build.sh), tests it in Node, Chromium and
 # WebKit without cross-origin isolation, then the editor on it.
+# Called by deploy-frontend.yml; `ready` skips a build that has passed.
 on:
-    push:
-        paths:
-            - "clangd-wasm/**"
-            - "frontend/src/compiler/clangd.worker.ts"
-            - "frontend/src/compiler/clangdRanking.ts"
-            - "frontend/src/service/languageService.ts"
-            - "frontend/scripts/clangd.mjs"
-            - "frontend/test/browser/clangd.*"
-            - ".github/workflows/clangd-wasm.yml"
-            - ".github/scripts/find-clangd-artifact.sh"
+    workflow_call:
+        inputs:
+            ready:
+                description: Only make sure that a tested clangd.wasm exists
+                type: boolean
+                default: false
+        outputs:
+            tested:
+                description: '"true" if clangd.wasm of these sources had passed the tests before this run'
+                value: ${{ jobs.check.outputs.tested }}
+            editor-tested:
+                description: '"true" if the tests had passed on the editor code as it is'
+                value: ${{ jobs.check.outputs.editor-tested }}
     workflow_dispatch:
 
 permissions:
@@ -20,11 +24,49 @@ permissions:
     contents: read
 
 jobs:
+    check:
+        name: Look for a tested clangd.wasm
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        outputs:
+            key: ${{ steps.keys.outputs.key }}
+            editor-key: ${{ steps.keys.outputs.editor }}
+            tested: ${{ steps.tested.outputs.cache-hit }}
+            editor-tested: ${{ steps.editor.outputs.cache-hit }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Keys
+              id: keys
+              env:
+                  SOURCES: ${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
+                  EDITOR: ${{ hashFiles('clangd-wasm/harness/**', 'frontend/src/compiler/clangd.worker.ts', 'frontend/src/compiler/clangdRanking.ts', 'frontend/src/service/languageService.ts', 'frontend/scripts/clangd.mjs', 'frontend/test/browser/clangd.*', '.github/workflows/clangd-wasm.yml', '.github/scripts/find-clangd-artifact.sh') }}
+              run: |
+                  echo "key=clangd-wasm-$SOURCES" >> "$GITHUB_OUTPUT"
+                  echo "editor=clangd-editor-tested-$SOURCES-$EDITOR" >> "$GITHUB_OUTPUT"
+
+            - name: Look for the tested clangd.wasm
+              id: tested
+              uses: actions/cache/restore@v4
+              with:
+                  path: clangd-wasm/clangd.wasm.gz
+                  key: tested-${{ steps.keys.outputs.key }}
+                  lookup-only: true
+
+            - name: Look for the editor's passed tests
+              id: editor
+              uses: actions/cache/restore@v4
+              with:
+                  path: clangd-wasm/editor-tested
+                  key: ${{ steps.keys.outputs.editor }}
+                  lookup-only: true
+
     build:
         name: Build and test clangd.wasm
+        needs: check
+        if: ${{ !inputs.ready || needs.check.outputs.tested != 'true' }}
         runs-on: ubuntu-latest
-        outputs:
-            artifact: ${{ steps.cache.outputs.cache-primary-key }}
         # An uncached build takes about four hours on a private repo's 2 cores.
         timeout-minutes: 340
         steps:
@@ -36,15 +78,14 @@ jobs:
               uses: actions/cache/restore@v4
               with:
                   path: clangd-wasm/clangd.wasm
-                  key: clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
+                  key: ${{ needs.check.outputs.key }}
 
             # Caches are per branch.
             - name: Reuse a build of the same sources
-              id: reuse
               if: steps.cache.outputs.cache-hit != 'true'
               env:
                   GH_TOKEN: ${{ github.token }}
-                  NAME: ${{ steps.cache.outputs.cache-primary-key }}
+                  NAME: ${{ needs.check.outputs.key }}
               run: |
                   found=$(.github/scripts/find-clangd-artifact.sh "$NAME")
                   if [ -z "$found" ]; then exit 0; fi
@@ -52,10 +93,22 @@ jobs:
                   gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/clangd.zip"
                   unzip -o "$RUNNER_TEMP/clangd.zip" -d "$RUNNER_TEMP/clangd"
                   gunzip -c "$RUNNER_TEMP/clangd/clangd.wasm.gz" > clangd-wasm/clangd.wasm
-                  echo "reused=true" >> "$GITHUB_OUTPUT"
+
+            # The artifact may have expired.
+            - name: Restore the tested clangd.wasm
+              id: tested
+              if: needs.check.outputs.tested == 'true' && hashFiles('clangd-wasm/clangd.wasm') == ''
+              uses: actions/cache/restore@v4
+              with:
+                  path: clangd-wasm/clangd.wasm.gz
+                  key: tested-${{ needs.check.outputs.key }}
+
+            - name: Unpack the tested clangd.wasm
+              if: steps.tested.outputs.cache-hit == 'true'
+              run: gunzip clangd-wasm/clangd.wasm.gz
 
             - name: Install build tools
-              if: steps.cache.outputs.cache-hit != 'true' && steps.reuse.outputs.reused != 'true'
+              if: hashFiles('clangd-wasm/clangd.wasm') == ''
               run: |
                   sudo apt-get update
                   sudo apt-get install -y ninja-build clang
@@ -64,7 +117,7 @@ jobs:
                   echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
             - name: Build
-              if: steps.cache.outputs.cache-hit != 'true' && steps.reuse.outputs.reused != 'true'
+              if: hashFiles('clangd-wasm/clangd.wasm') == ''
               env:
                   CC: clang
                   CXX: clang++
@@ -76,7 +129,7 @@ jobs:
               uses: actions/cache/save@v4
               with:
                   path: clangd-wasm/clangd.wasm
-                  key: ${{ steps.cache.outputs.cache-primary-key }}
+                  key: ${{ needs.check.outputs.key }}
 
             - name: Set up Node
               uses: actions/setup-node@v4
@@ -126,14 +179,15 @@ jobs:
             - name: Upload clangd.wasm
               uses: actions/upload-artifact@v4
               with:
-                  name: ${{ steps.cache.outputs.cache-primary-key }}
+                  name: ${{ needs.check.outputs.key }}
                   path: clangd-wasm/clangd.wasm.gz
                   compression-level: 0
                   retention-days: 90
 
+    # find-clangd-artifact.sh --tested matches this name.
     editor:
         name: Editor language service on clangd
-        needs: build
+        needs: [check, build]
         runs-on: ubuntu-latest
         timeout-minutes: 30
         steps:
@@ -143,7 +197,7 @@ jobs:
             - name: Download clangd.wasm
               uses: actions/download-artifact@v4
               with:
-                  name: ${{ needs.build.outputs.artifact }}
+                  name: ${{ needs.check.outputs.key }}
                   path: clangd-wasm
 
             - name: Set up Bun
@@ -178,7 +232,19 @@ jobs:
 
             # deploy-frontend.yml only deploys builds that got this far.
             - name: Save the tested clangd.wasm
+              if: needs.check.outputs.tested != 'true'
               uses: actions/cache/save@v4
               with:
                   path: clangd-wasm/clangd.wasm.gz
-                  key: tested-${{ needs.build.outputs.artifact }}
+                  key: tested-${{ needs.check.outputs.key }}
+
+            - name: Note that the tests passed
+              if: needs.check.outputs.editor-tested != 'true'
+              run: date -u > clangd-wasm/editor-tested
+
+            - name: Save the note
+              if: needs.check.outputs.editor-tested != 'true'
+              uses: actions/cache/save@v4
+              with:
+                  path: clangd-wasm/editor-tested
+                  key: ${{ needs.check.outputs.editor-key }}
