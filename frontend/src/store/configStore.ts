@@ -54,10 +54,10 @@ export const compilerModeStore = atom(
         set(compilerChoiceStore, mode),
 );
 
-/** Errors and completions as you type (service/languageService.ts). */
-export const languageFeaturesStore = atomWithStorage<boolean>(
+/** Errors and completions as you type; null leaves it to the device. */
+export const languageFeaturesStore = atomWithStorage<boolean | null>(
     "languageFeatures",
-    true,
+    null,
     undefined,
     { getOnInit: true },
 );

@@ -204,8 +204,21 @@
             "downloaded": "已下載。"
         },
         "languageFeatures": "即時錯誤與補全",
-        "languageFeaturesDesc": "在你打字時檢查程式碼並提供補全，使用這台裝置上的 clangd（下載瀏覽器內編譯器後，會再下載約 9 MB），不會傳送到我們的伺服器。",
-        "languageFeaturesNeedsCompiler": "下載瀏覽器內編譯器後啟用。",
+        "languageFeaturesDesc": "在你打字時檢查程式碼並提供補全，使用這台裝置上的 clangd（下載瀏覽器內編譯器後，會再下載約 9 MB）。",
+        "languageFeaturesStatus": {
+            "slowDevice": "這台裝置不到 4 核心或 4 GB 記憶體，所以預設關閉，仍可手動開啟。",
+            "needsCompiler": "需要先下載瀏覽器內編譯器（約 26 MB）。",
+            "downloadCompiler": "立即下載",
+            "compilerDownloading": "正在下載瀏覽器內編譯器：{{progress}}%，完成後就會啟動。",
+            "saveData": "已開啟省流量，所以不會自動下載 clangd（約 9 MB）。",
+            "download": "立即下載",
+            "downloading": "正在下載 clangd：{{progress}}%。",
+            "downloadingSize": "正在下載 clangd：{{size}} MB。",
+            "starting": "正在啟動 clangd…",
+            "ready": "運作中。",
+            "failed": "clangd 無法載入。",
+            "retry": "重試"
+        },
         "moreInfo": "更多資訊"
     },
     "resize": {

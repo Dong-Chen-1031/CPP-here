@@ -73,6 +73,7 @@ import { CppVersionSelect } from "@/components/header/cppVersionSelect";
 import { BetaBadge } from "@/components/BetaBadge";
 import {
     browserCompilerAvailableStore,
+    deviceCanCompile,
     startBrowserCompilerDownload,
 } from "@/service/build";
 import {
@@ -80,7 +81,13 @@ import {
     NOT_DOWNLOADED,
     browserCompilerProgressStore,
 } from "@/service/browserBuild";
-import { languageServiceAvailableStore } from "@/service/languageService";
+import {
+    downloadLanguageServiceAnyway,
+    languageFeaturesOnStore,
+    languageServiceAvailableStore,
+    languageServiceStatusStore,
+    retryLanguageService,
+} from "@/service/languageService";
 
 interface SettingsProps {
     allLangs: Record<string, string>;
@@ -98,7 +105,7 @@ interface BaseSettingsField<T extends SettingType> {
     type: T;
     label: string;
     hoverDetail?: React.ReactNode;
-    description?: string;
+    description?: React.ReactNode;
 }
 
 interface SelectField
@@ -326,6 +333,98 @@ export function SettingFieldTemplate({ field }: { field: SettingsField }) {
     );
 }
 
+function InlineAction({
+    onClick,
+    children,
+}: {
+    onClick: () => void;
+    children: React.ReactNode;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            // Above the label's info button, whose touch area reaches here.
+            className="relative z-10 ml-1 underline underline-offset-4 hover:text-primary focus-visible:text-primary focus-visible:outline-none"
+        >
+            {children}
+        </button>
+    );
+}
+
+function LanguageFeaturesStatus() {
+    const { t } = useTranslation("editor");
+    const status = useAtomValue(languageServiceStatusStore);
+    const compilerProgress = useAtomValue(browserCompilerProgressStore);
+    const choice = useAtomValue(languageFeaturesStore);
+    const key = "settings.languageFeaturesStatus";
+    switch (status.state) {
+        case "off":
+            // Off by default here: say why, so it does not look broken.
+            return choice === null && !deviceCanCompile()
+                ? t(`${key}.slowDevice`)
+                : null;
+        case "needsCompiler":
+            if (compilerProgress === NOT_DOWNLOADED)
+                return (
+                    <>
+                        {t(`${key}.needsCompiler`)}
+                        <InlineAction
+                            onClick={() => void startBrowserCompilerDownload()}
+                        >
+                            {t(`${key}.downloadCompiler`)}
+                        </InlineAction>
+                    </>
+                );
+            return (
+                <span className="tabular-nums">
+                    {t(`${key}.compilerDownloading`, {
+                        progress: compilerProgress,
+                    })}
+                </span>
+            );
+        case "saveData":
+            return (
+                <>
+                    {t(`${key}.saveData`)}
+                    <InlineAction onClick={downloadLanguageServiceAnyway}>
+                        {t(`${key}.download`)}
+                    </InlineAction>
+                </>
+            );
+        case "downloading":
+            return (
+                <span className="tabular-nums">
+                    {status.total > 0
+                        ? t(`${key}.downloading`, {
+                              progress: Math.min(
+                                  99,
+                                  Math.floor(
+                                      (status.loaded * 100) / status.total,
+                                  ),
+                              ),
+                          })
+                        : t(`${key}.downloadingSize`, {
+                              size: (status.loaded / 2 ** 20).toFixed(1),
+                          })}
+                </span>
+            );
+        case "starting":
+            return t(`${key}.starting`);
+        case "ready":
+            return t(`${key}.ready`);
+        case "failed":
+            return (
+                <>
+                    {t(`${key}.failed`)}
+                    <InlineAction onClick={retryLanguageService}>
+                        {t(`${key}.retry`)}
+                    </InlineAction>
+                </>
+            );
+    }
+}
+
 export function Settings({ allLangs }: SettingsProps) {
     const [open, setOpen] = useAtom(settingsPanelStore);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -341,9 +440,8 @@ export function Settings({ allLangs }: SettingsProps) {
     const languageServiceAvailable = useAtomValue(
         languageServiceAvailableStore,
     );
-    const [languageFeatures, setLanguageFeatures] = useAtom(
-        languageFeaturesStore,
-    );
+    const setLanguageFeatures = useSetAtom(languageFeaturesStore);
+    const languageFeaturesOn = useAtomValue(languageFeaturesOnStore);
     const store = useStore();
     const resetSettingsAtoms = useResetSettingsAtoms();
     const [resetTimes, setResetTimes] = useState(0);
@@ -516,14 +614,11 @@ export function Settings({ allLangs }: SettingsProps) {
                   {
                       type: "Custom" as const,
                       label: t("settings.languageFeatures"),
-                      description:
-                          downloadProgress === DOWNLOADED
-                              ? undefined
-                              : t("settings.languageFeaturesNeedsCompiler"),
+                      description: <LanguageFeaturesStatus />,
                       hoverDetail: <p>{t("settings.languageFeaturesDesc")}</p>,
                       render: () => (
                           <Switch
-                              checked={languageFeatures}
+                              checked={languageFeaturesOn}
                               onCheckedChange={(on: boolean) => {
                                   setLanguageFeatures(on);
                                   window.posthog?.capture(

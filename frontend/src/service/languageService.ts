@@ -59,31 +59,69 @@ export const languageServiceAvailableStore = atom(
         get(languageServiceFlagStore),
 );
 
-/** The worker failed this session; it is not started again. */
+/** The switch: as the user set it, else on where the device can compile. */
+export const languageFeaturesOnStore = atom(
+    (get) => get(languageFeaturesStore) ?? deviceCanCompile(),
+);
+
 const languageServiceFailedStore = atom(false);
+
+/** The user agreed to download clangd.wasm with data saver on. */
+const saveDataDownloadStore = atom(false);
+
+type Phase =
+    | { state: "starting" }
+    | { state: "saveData" }
+    | { state: "downloading"; loaded: number; total: number }
+    | { state: "ready" };
+
+const phaseStore = atom<Phase>({ state: "starting" });
+
+/** What the switch has led to, for the settings to show. */
+export type LanguageServiceStatus =
+    Phase | { state: "off" } | { state: "needsCompiler" } | { state: "failed" };
+
+export const languageServiceStatusStore = atom<LanguageServiceStatus>((get) => {
+    if (!get(languageFeaturesOnStore)) return { state: "off" };
+    if (get(browserCompilerProgressStore) !== DOWNLOADED)
+        return { state: "needsCompiler" };
+    if (get(languageServiceFailedStore)) return { state: "failed" };
+    return get(phaseStore);
+});
 
 export const languageServiceActiveStore = atom(
     (get) =>
         get(languageServiceAvailableStore) &&
-        get(languageFeaturesStore) &&
+        get(languageFeaturesOnStore) &&
         get(browserCompilerProgressStore) === DOWNLOADED &&
-        !get(languageServiceFailedStore) &&
-        deviceCanCompile(),
+        !get(languageServiceFailedStore),
 );
 
-/** clangd.wasm's URL (9 MB more), or null with data saver on and none cached. */
-async function clangdUrl(): Promise<string | null> {
-    const url = new URL(
+export function retryLanguageService() {
+    store.set(languageServiceFailedStore, false);
+}
+
+export function downloadLanguageServiceAnyway() {
+    store.set(saveDataDownloadStore, true);
+}
+
+function clangdUrl() {
+    return new URL(
         import.meta.env.BASE_URL + `clangd/${CLANGD_ID}/clangd.wasm.gz.bin`,
         location.origin,
     ).href;
-    deleteOldClangd(url).catch(() => {});
+}
+
+/** With data saver on, clangd.wasm (9 MB more) waits for the user's OK. */
+async function waitsForSaveData(url: string): Promise<boolean> {
     const { connection } = navigator as Navigator & {
         connection?: { saveData?: boolean };
     };
-    if (connection?.saveData && !(await isToolchainFileCached(url)))
-        return null;
-    return url;
+    return (
+        !!connection?.saveData &&
+        !store.get(saveDataDownloadStore) &&
+        !(await isToolchainFileCached(url))
+    );
 }
 
 function capture(event: string, properties: Record<string, unknown>) {
@@ -103,7 +141,19 @@ function start(clangd: string, onReady: (client: LSPClient) => void) {
             for (const handler of handlers) handler(data);
             return;
         }
-        if (JSON.parse(data).method !== "cppHere/loaded") return;
+        const message = JSON.parse(data);
+        if (message.method === "cppHere/progress") {
+            const { loaded, total } = message.params;
+            store.set(
+                phaseStore,
+                total > 0 && loaded >= total
+                    ? { state: "starting" }
+                    : { state: "downloading", loaded, total },
+            );
+            return;
+        }
+        if (message.method !== "cppHere/loaded") return;
+        store.set(phaseStore, { state: "ready" });
         client = new LSPClient({
             rootUri: "file:///",
             initializationOptions: { std: store.get(cppVersionStore) },
@@ -143,14 +193,22 @@ const NONE: Extension = [];
 /** The editor extension, empty while inactive; starts and stops the worker. */
 export function useLanguageService(): Extension {
     const active = useAtomValue(languageServiceActiveStore);
+    const saveDataDownload = useAtomValue(saveDataDownloadStore);
     const [extension, setExtension] = useState(NONE);
     useEffect(() => {
         if (!active) return;
         let stop = () => {};
         let unsubscribe = () => {};
         let stopped = false;
-        clangdUrl().then((clangd) => {
-            if (stopped || !clangd) return;
+        const clangd = clangdUrl();
+        deleteOldClangd(clangd).catch(() => {});
+        store.set(phaseStore, { state: "starting" });
+        waitsForSaveData(clangd).then((waits) => {
+            if (stopped) return;
+            if (waits) {
+                store.set(phaseStore, { state: "saveData" });
+                return;
+            }
             stop = start(clangd, (client) => {
                 setExtension([
                     client.plugin(FILE_URI, "cpp"),
@@ -174,8 +232,9 @@ export function useLanguageService(): Extension {
             unsubscribe();
             setExtension(NONE);
             stop();
+            store.set(phaseStore, { state: "starting" });
         };
-    }, [active]);
+    }, [active, saveDataDownload]);
     return extension;
 }
 

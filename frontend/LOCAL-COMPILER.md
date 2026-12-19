@@ -209,15 +209,17 @@ worker speaks the Language Server Protocol (JSON-RPC strings over
 `postMessage`) to
 [`@codemirror/lsp-client`](https://www.npmjs.com/package/@codemirror/lsp-client),
 which the editor uses for diagnostics, completion, signature help, hover, go
-to definition (F12), references (Shift-F12) and rename (F2).
+to definition (F12 or Ctrl/Cmd+click), references (Shift-F12) and rename (F2).
 
 It runs (`src/service/languageService.ts`) when the site was built with a
 `clangd.wasm`, the in-browser compiler is available, the PostHog flag
 `editor-language-service` is on (or flags were never reported, or privacy
-mode), the setting "Errors and Completions" is on (default), the compiler is
-downloaded, and the device passes Auto mode's test (4+ cores, 4+ GB). A worker
-that fails is not started again that session
-(`editor_language_service_failed`). Without a `clangd.wasm` there is none, and
+mode), the setting "Errors and Completions" is on, and the compiler is
+downloaded. The setting is on by default where the device passes Auto mode's
+test (4+ cores, 4+ GB); a slower one can turn it on. Under it, the settings
+show what clangd is doing or waiting for. A worker that fails
+(`editor_language_service_failed`) starts again only from its retry button, or
+on the next visit. Without a `clangd.wasm` there is none, and
 the editor offers only its keyword completions.
 
 An earlier version ran the compiler's own clang for this
@@ -252,7 +254,7 @@ becomes a compile command for `/main.cpp`.
 without one, `CLANGD_ID` is empty and there is no language service. Privacy
 mode does not change it (it all runs on the device). It is downloaded once,
 into the toolchain's Cache Storage, after the compiler; with the browser's
-data saver on, only one already there is used. A new `CLANGD_ID` deletes the
+data saver on, it waits for the user's OK in the settings. A new `CLANGD_ID` deletes the
 old file. The setting "Errors and Completions" turns it off.
 
 Headless Chromium, 4 cores (`node test/browser/clangd.mjs [chromium|webkit]`):

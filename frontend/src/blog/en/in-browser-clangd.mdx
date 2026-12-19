@@ -100,9 +100,9 @@ Since it runs in the browser, file size is certainly a very important point. We 
 In-Browser Clangd is now on for every user who has downloaded the in-browser compiler, and it turns on automatically once the download finishes. If you still only see the old completions, open the editor's settings and check that:
 
 1. The in-browser compiler has finished downloading.
-2. "Errors and Completions" is turned on (it is on by default).
+2. "Errors and Completions" is turned on. The line below it shows what In-Browser Clangd is doing, such as downloading or running.
 
-Also, In-Browser Clangd needs a device with at least 4 cores and 4 GB of memory, the same threshold as the "Auto" mode of in-browser compilation. If the browser has data saver mode turned on, it will only use a clangd that has already been downloaded, and won't download it again. In-Browser Clangd runs entirely on your device, and your code is not sent to our servers while it runs, so it also works in Privacy Mode.
+"Errors and Completions" is on by default on devices with at least 4 cores and 4 GB of memory, the same threshold as the "Auto" mode of in-browser compilation; on slower devices it is off by default, but you can turn it on yourself. If the browser has data saver mode turned on, clangd is only downloaded after you agree to it in the settings. In-Browser Clangd runs entirely on your device, and your code is not sent to our servers while it runs, so it also works in Privacy Mode.
 
 ## Closing words
 
