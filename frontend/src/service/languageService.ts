@@ -20,6 +20,7 @@ import {
     deleteOldClangd,
     isToolchainFileCached,
 } from "@/compiler/toolchainCache";
+import { definitionLink } from "@/lib/definitionLink";
 import { privacyMode } from "@/lib/privacy";
 import { cppVersionStore } from "@/store/atom";
 import { languageFeaturesStore } from "@/store/configStore";
@@ -154,6 +155,7 @@ export function useLanguageService(): Extension {
                 setExtension([
                     client.plugin(FILE_URI, "cpp"),
                     hoverTooltips(),
+                    definitionLink,
                     keymap.of([
                         ...jumpToDefinitionKeymap,
                         ...findReferencesKeymap,

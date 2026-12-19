@@ -7,7 +7,7 @@ import { cpp } from "@/lib/cppLanguage";
 // import { oneDark } from "@codemirror/theme-one-dark";
 import { vscodeDarkInit } from "@uiw/codemirror-theme-vscode";
 import { editorTooltips, positionCompletionInfo } from "@/lib/editorTooltips";
-import { EditorView } from "@codemirror/view";
+import { EditorView, rectangularSelection } from "@codemirror/view";
 import {
     acceptCompletion,
     autocompletion,
@@ -62,6 +62,11 @@ const baseExtensions: Extension[] = [
     // Over the vscode theme's popups
     Prec.highest(editorTooltips),
     EditorView.lineWrapping,
+    // As in VS Code: Alt+click adds a cursor, Shift+Alt+drag selects a column.
+    EditorView.clickAddsSelectionRange.of((e) => e.altKey && !e.shiftKey),
+    rectangularSelection({
+        eventFilter: (e) => e.altKey && e.shiftKey && e.button === 0,
+    }),
     errorField,
     Prec.highest(
         keymap.of([
@@ -204,6 +209,7 @@ function CppEditor({
             lineNumbers: true,
             foldGutter: true,
             highlightActiveLine: true,
+            rectangularSelection: false,
             tabSize: tabSize,
             ...(typeof basicSetup === "object" ? basicSetup : {}),
         }),
