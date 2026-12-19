@@ -11,7 +11,6 @@ const surface = {
     color: "var(--popover-foreground)",
     border: "1px solid var(--border)",
     borderRadius: "calc(var(--radius) - 2px)",
-    boxShadow: "0 8px 24px oklch(0 0 0 / 0.45)",
 };
 
 export const editorTooltips = EditorView.theme(
@@ -205,7 +204,6 @@ export const editorTooltips = EditorView.theme(
             padding: "6px 10px",
             "& input": {
                 ...surface,
-                boxShadow: "none",
                 backgroundColor: "var(--background)",
                 padding: "2px 8px",
                 margin: "0 6px",
