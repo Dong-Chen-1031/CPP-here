@@ -56,13 +56,20 @@ Completion:
   HeaderInsertion: Never
 `;
 
-/** The flags of a build (compile.worker.ts), for clangd's parse. */
-const flags = (std: string) => [
+interface CompileOptions {
+    std: string;
+    exceptions?: boolean;
+}
+
+/** A build's flags (compile.worker.ts); the server's also allow exceptions. */
+const flags = ({ std, exceptions }: CompileOptions) => [
     "-xc++",
     `-std=${std}`,
     "-isystem",
     "/inc",
-    ...COMPILE_FLAGS,
+    ...COMPILE_FLAGS.map((flag) =>
+        exceptions && flag === "-fno-exceptions" ? "-fexceptions" : flag,
+    ),
 ];
 
 // Messages wait here, so a request cancelled meanwhile is not run.
@@ -342,7 +349,7 @@ scope.onmessage = ({ data }) => {
         clearTimeout(diagnosticsTimer);
         diagnosticsTimer = undefined;
     }
-    if (message.method === "cppHere/setStandard") {
+    if (message.method === "cppHere/setCompileOptions") {
         // The file's compile command, which replaces the fallback flags.
         queue.push({
             jsonrpc: "2.0",
@@ -354,7 +361,7 @@ scope.onmessage = ({ data }) => {
                             workingDirectory: "/",
                             compilationCommand: [
                                 "clang++",
-                                ...flags(message.params.std),
+                                ...flags(message.params),
                                 FILE,
                             ],
                         },
@@ -365,10 +372,12 @@ scope.onmessage = ({ data }) => {
     } else if (message.method === "initialize") {
         const {
             base,
-            std,
             clangd: url,
+            ...options
         } = message.params.initializationOptions ?? {};
-        message.params.initializationOptions = { fallbackFlags: flags(std) };
+        message.params.initializationOptions = {
+            fallbackFlags: flags(options),
+        };
         queue.push(message);
         if (url) startLoading(base, url);
     } else {

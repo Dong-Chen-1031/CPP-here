@@ -252,8 +252,9 @@ one call into the module (`clangd_handle`), which returns what clangd sends
 back, so it needs no threads, SharedArrayBuffer, JSPI or cross-origin
 isolation. It parses with the compiler's own headers (`llvm-resources.tar`,
 from the toolchain's Cache Storage) and the build's flags; a `/.clangd` turns
-off include-cleaner warnings and header insertion. `cppHere/setStandard`
-becomes a compile command for `/main.cpp`.
+off include-cleaner warnings and header insertion. `cppHere/setCompileOptions`
+(the standard, and whether the build may run on the server, which has
+exceptions) becomes a compile command for `/main.cpp`.
 
 `scripts/clangd.mjs` (part of `npm run toolchain` and the builds) copies it to
 `public/clangd/<id>/clangd.wasm.gz.bin`, 8.9 MiB, and defines `CLANGD_ID`;

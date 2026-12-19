@@ -15,6 +15,7 @@ import {
 import { keymap } from "@codemirror/view";
 import type { CompletionContext } from "@codemirror/autocomplete";
 import type { Extension } from "@codemirror/state";
+import DOMPurify from "dompurify";
 import { CLANGD_ID } from "@/compiler/config";
 import {
     deleteOldClangd,
@@ -25,7 +26,11 @@ import { privacyMode } from "@/lib/privacy";
 import { cppVersionStore } from "@/store/atom";
 import { languageFeaturesStore } from "@/store/configStore";
 import { featureFlagsStore } from "@/store/featureFlagStore";
-import { browserCompilerAvailable, deviceCanCompile } from "./build";
+import {
+    browserCompilerAvailable,
+    deviceCanCompile,
+    exceptionsAvailableStore,
+} from "./build";
 import {
     DOWNLOADED,
     browserCompilerProgressStore,
@@ -128,6 +133,12 @@ function capture(event: string, properties: Record<string, unknown>) {
     window.posthog?.capture(event, properties);
 }
 
+/** As the next build would compile it. */
+const compileOptions = () => ({
+    std: store.get(cppVersionStore),
+    exceptions: store.get(exceptionsAvailableStore),
+});
+
 /** Connects only once clangd has loaded, so loading can't time out requests. */
 function start(clangd: string, onReady: (client: LSPClient) => void) {
     const worker = new Worker(
@@ -156,8 +167,10 @@ function start(clangd: string, onReady: (client: LSPClient) => void) {
         store.set(phaseStore, { state: "ready" });
         client = new LSPClient({
             rootUri: "file:///",
-            initializationOptions: { std: store.get(cppVersionStore) },
+            initializationOptions: compileOptions(),
             timeout: REQUEST_TIMEOUT_MS,
+            // It shows the code's comments, and the code may be shared.
+            sanitizeHTML: (html) => DOMPurify.sanitize(html),
             extensions: [serverDiagnostics(), signatureHelp()],
         }).connect(transport);
         onReady(client);
@@ -220,11 +233,23 @@ export function useLanguageService(): Extension {
                         ...renameKeymap,
                     ]),
                 ]);
-                unsubscribe = store.sub(cppVersionStore, () =>
-                    client.notification("cppHere/setStandard", {
-                        std: store.get(cppVersionStore),
-                    }),
-                );
+                // As the client was just initialized with.
+                let sent = compileOptions();
+                const update = () => {
+                    const options = compileOptions();
+                    if (
+                        options.std === sent.std &&
+                        options.exceptions === sent.exceptions
+                    )
+                        return;
+                    sent = options;
+                    client.notification("cppHere/setCompileOptions", options);
+                };
+                const subscriptions = [
+                    store.sub(cppVersionStore, update),
+                    store.sub(exceptionsAvailableStore, update),
+                ];
+                unsubscribe = () => subscriptions.forEach((stop) => stop());
             });
         });
         return () => {

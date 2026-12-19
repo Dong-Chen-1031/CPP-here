@@ -139,6 +139,15 @@ export function effectiveCompilerMode(getter: Getter = get): CompilerMode {
         : "server";
 }
 
+/** The server has C++ exceptions, and auto mode falls back to it for them. */
+export const exceptionsAvailableStore = atom((getter) => {
+    const mode = effectiveCompilerMode(getter);
+    return (
+        mode === "server" ||
+        (mode === "auto" && !getter(serverUnavailableStore))
+    );
+});
+
 interface NavigatorHints {
     deviceMemory?: number;
     connection?: {

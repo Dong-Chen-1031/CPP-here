@@ -56,6 +56,8 @@ try {
         !result.definition.value?.length ||
         !(result.renameEdits >= 2) ||
         !result.cxx98.some((m) => /auto/.test(m)) ||
+        !result.noExceptions.some((m) => /exceptions disabled/.test(m)) ||
+        result.exceptions.length !== 0 ||
         result.workerErrors.length
     )
         throw Error("clangd failed");

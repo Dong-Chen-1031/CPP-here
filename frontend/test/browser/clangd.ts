@@ -217,13 +217,38 @@ int main() {
         },
     });
     const beforeStd = published().length;
-    client.notification("cppHere/setStandard", { std: "c++98" });
+    client.notification("cppHere/setCompileOptions", { std: "c++98" });
     await waitFor(() =>
         published().length > beforeStd && published().at(-1)!.includes("auto")
             ? true
             : undefined,
     );
     result.cxx98 = lastDiagnostics().map((d) => d.message);
+
+    // No exceptions as the in-browser compiler builds; the server has them.
+    view.dispatch({
+        changes: {
+            from: 0,
+            to: view.state.doc.length,
+            insert: "int main() { try { throw 1; } catch (...) {} }\n",
+        },
+    });
+    await waitFor(() =>
+        published().at(-1)!.includes("exceptions disabled") ? true : undefined,
+    );
+    result.noExceptions = lastDiagnostics().map((d) => d.message);
+    const beforeExceptions = published().length;
+    client.notification("cppHere/setCompileOptions", {
+        std: "c++98",
+        exceptions: true,
+    });
+    await waitFor(() =>
+        published().length > beforeExceptions &&
+        !published().at(-1)!.includes("exceptions disabled")
+            ? true
+            : undefined,
+    );
+    result.exceptions = lastDiagnostics().map((d) => d.message);
 
     // bits/stdc++.h: the first parse builds its preamble.
     view.dispatch({
@@ -233,7 +258,7 @@ int main() {
             insert: "#include <bits/stdc++.h>\nint main() { int x = y; }\n",
         },
     });
-    client.notification("cppHere/setStandard", { std: "c++17" });
+    client.notification("cppHere/setCompileOptions", { std: "c++17" });
     started = performance.now();
     await waitFor(() =>
         published().at(-1)?.includes("undeclared identifier 'y'")
