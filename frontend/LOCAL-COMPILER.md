@@ -249,8 +249,11 @@ and tested, and never take an older one. There is one already
 branch built it and it is tested again (its artifact `clangd-wasm-<hash>`,
 kept 90 days; minutes), or it is built (hours). So change those two files on
 a branch: main then only tests that branch's build again. When only the
-editor's code around clangd changed, the tests run again without holding up
-the deploy.
+editor's code around clangd changed, the tests run again: a preview does not
+wait for them, production does. Production also waits for the CI and Browser
+Compiler Regression runs of the same push
+(`.github/scripts/wait-for-workflows.sh`), and does not deploy if one failed;
+`npm run deploy` from your own machine waits for nothing.
 
 clangd is built for WASI as a single-threaded "reactor": each LSP message is
 one call into the module (`clangd_handle`), which returns what clangd sends

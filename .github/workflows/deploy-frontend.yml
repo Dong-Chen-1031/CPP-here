@@ -1,20 +1,5 @@
 name: Deploy Frontend
 
-# Deploys from here instead of Workers Builds, which rebuilt the in-browser
-# compiler's PCHs on every deploy: here they are cached by toolchain id.
-#
-#   main             -> D1 migrations, then wrangler deploy
-#   any other branch -> wrangler preview, and its URLs on the open PR
-#
-# A deploy waits for clangd-wasm.yml: hours when clangd.wasm has to be built.
-#
-# Setup (repository Settings):
-#   - Variables: CLOUDFLARE_ACCOUNT_ID (unset skips the deploy), and the build's
-#     PUBLIC_* and PRIVATE_BUILD_TIME_STATUS_URL (see frontend/.env.example).
-#   - Environments "production" (main only) and "preview", each with the
-#     secret CLOUDFLARE_API_TOKEN (Edit Cloudflare Workers, plus D1 Edit).
-#   - Disconnect the repository in the Worker's Settings > Builds, or every
-#     push deploys twice.
 on:
     push:
         branches:
@@ -29,6 +14,7 @@ on:
             - ".github/workflows/deploy-frontend.yml"
             - ".github/workflows/clangd-wasm.yml"
             - ".github/scripts/find-clangd-artifact.sh"
+            - ".github/scripts/wait-for-workflows.sh"
     workflow_dispatch:
 
 permissions:
@@ -42,6 +28,8 @@ jobs:
         uses: ./.github/workflows/clangd-wasm.yml
         with:
             ready: true
+            # Production waits for the editor's tests; a preview's run below.
+            editor: ${{ github.ref == 'refs/heads/main' }}
         # One at a time, so the next run finds this one's build.
         concurrency:
             group: clangd-wasm-${{ github.ref }}
@@ -54,7 +42,7 @@ jobs:
             !cancelled() && needs.clangd.result != 'failure' && needs.clangd.result != 'cancelled' &&
             vars.CLOUDFLARE_ACCOUNT_ID != ''
         runs-on: ubuntu-latest
-        timeout-minutes: 30
+        timeout-minutes: 60
         # A newer push cancels the branch's older preview; production deploys queue.
         concurrency:
             group: deploy-frontend-${{ github.ref }}
@@ -126,6 +114,14 @@ jobs:
                   node scripts/prepare-toolchain.mjs --if-enabled
                   node scripts/clangd.mjs
                   bun run astro build
+
+            # After the build, which they ran alongside. Not the Docker images'
+            # workflows, which this deploy does not use.
+            - name: Wait for the push's checks
+              if: github.ref == 'refs/heads/main'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: .github/scripts/wait-for-workflows.sh ci.yml browser-compiler.yml
 
             # After the build, so a failed build leaves the database alone.
             # Previews share production's D1, so only main migrates it.
@@ -209,11 +205,12 @@ jobs:
                               });
                       }
 
-    # The deploy does not wait for these.
+    # A preview does not wait for these. Production's ran in `clangd`.
     clangd-tests:
         name: clangd tests
         needs: clangd
         if: >-
-            !cancelled() && needs.clangd.outputs.tested == 'true' &&
+            !cancelled() && github.ref != 'refs/heads/main' &&
+            needs.clangd.outputs.tested == 'true' &&
             needs.clangd.outputs.editor-tested != 'true'
         uses: ./.github/workflows/clangd-wasm.yml

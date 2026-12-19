@@ -2,12 +2,17 @@ name: clangd.wasm
 
 # Builds clangd.wasm (clangd-wasm/build.sh), tests it in Node, Chromium and
 # WebKit without cross-origin isolation, then the editor on it.
-# Called by deploy-frontend.yml; `ready` skips a build that has passed.
+# Called by deploy-frontend.yml; `ready` skips a build that has passed, and
+# with `editor` only if the editor code as it is has passed on it too.
 on:
     workflow_call:
         inputs:
             ready:
                 description: Only make sure that a tested clangd.wasm exists
+                type: boolean
+                default: false
+            editor:
+                description: With `ready`, also make sure that the tests have passed on the editor code as it is
                 type: boolean
                 default: false
         outputs:
@@ -65,7 +70,7 @@ jobs:
     build:
         name: Build and test clangd.wasm
         needs: check
-        if: ${{ !inputs.ready || needs.check.outputs.tested != 'true' }}
+        if: ${{ !inputs.ready || needs.check.outputs.tested != 'true' || (inputs.editor && needs.check.outputs.editor-tested != 'true') }}
         runs-on: ubuntu-latest
         # An uncached build takes about four hours on a private repo's 2 cores.
         timeout-minutes: 340
