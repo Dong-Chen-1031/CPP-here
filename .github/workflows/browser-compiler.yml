@@ -101,14 +101,17 @@ jobs:
 
             # The same cases with a PCH made in the browser of each one's own
             # includes, which the editor's warm-up gives code that does not
-            # start with bits/stdc++.h
+            # start with bits/stdc++.h. Cases without such includes are left
+            # out: they would repeat the step above.
             - name: Regression cases, includes precompiled
               working-directory: frontend
               run: INCLUDES_PCH=1 node test/browser/run.mjs
 
+            # One round of the timings: they only need to show that a warm-up
+            # helps, by a wide margin
             - name: Warm-up and PCHs of includes
               working-directory: frontend
-              run: node test/browser/warmup.mjs
+              run: ROUNDS=1 node test/browser/warmup.mjs
 
             - name: Run flow integration
               working-directory: frontend

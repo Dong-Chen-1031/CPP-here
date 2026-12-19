@@ -138,6 +138,20 @@ async function warmAndStore(page, source, headers) {
     await probe.close();
 }
 
+// Fails after `ms`. The timer is cleared, or it would keep Node running
+// after the tests.
+function within(promise, ms, message) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+const STEPS = 12;
+let step = 0;
+const progress = (title) => console.log(`[${++step}/${STEPS}] ${title}`);
+
 const median = (values) =>
     [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
@@ -145,6 +159,7 @@ try {
     const context = await browser.newContext();
 
     // Nothing downloaded yet: a warm-up must not start the download.
+    progress("A warm-up does not download the compiler");
     {
         const { page, toolchainRequests } = await openPage(context);
         const result = await warm(page, bits(0), true);
@@ -157,6 +172,7 @@ try {
 
     // The PCH has never been used: a warm-up that may not download it
     // leaves it alone; one that may fetches it.
+    progress("A warm-up downloads the PCH only when allowed");
     {
         const { page, toolchainRequests } = await openPage(context);
         assert.equal((await warm(page, bits(0), false)).ok, true);
@@ -193,6 +209,7 @@ try {
         await page.close();
     }
 
+    progress("A build does not wait for another standard's PCH");
     {
         const OTHER_STD = "c++14";
         const { page } = await openPage(context);
@@ -223,15 +240,11 @@ try {
         );
         await pchRequested;
         // Waiting for the download would wait forever.
-        const build = await Promise.race([
+        const build = await within(
             compile(page, plain(5)),
-            new Promise((_, reject) =>
-                setTimeout(
-                    () => reject(new Error("the build waited for the PCH")),
-                    60_000,
-                ),
-            ),
-        ]);
+            60_000,
+            "the build waited for the PCH",
+        );
         assert.equal(build.ok, true, build.errors.join("\n"));
         assert.equal(
             await page.evaluate(() => !!window.otherWarmedUp),
@@ -305,15 +318,11 @@ try {
         );
 
     const buildBits = (page, std, stopAfterMs) =>
-        Promise.race([
+        within(
             buildBitsIn(page, std, stopAfterMs),
-            new Promise((_, reject) =>
-                setTimeout(
-                    () => reject(new Error("the build waited too long")),
-                    90_000,
-                ),
-            ),
-        ]);
+            90_000,
+            "the build waited too long",
+        );
     const buildBitsIn = (page, std, stopAfterMs) =>
         page.evaluate(
             async ({ std, source, stopAfterMs }) => {
@@ -335,6 +344,7 @@ try {
 
     // A stalled download keeps a build waiting only so long: the worker then
     // fetches the PCH itself.
+    progress("A stalled PCH download holds a build at most 15 s");
     {
         const { page } = await openPage(context);
         const stall = await stallPch("c++11", false);
@@ -352,6 +362,7 @@ try {
 
     // Stopping a build that waits for a PCH download stops it at once. Two
     // warm-ups at once download the PCH once.
+    progress("Stopping a build that waits for a PCH");
     {
         const { page } = await openPage(context);
         const stall = await stallPch("c++20", true);
@@ -373,6 +384,7 @@ try {
 
     // A PCH of the code's own includes: made by a warm-up, used by the builds
     // that follow, and stored for the next page.
+    progress("A PCH of the code's own includes");
     {
         const { page, toolchainRequests } = await openPage(context);
         await warmAndStore(page, plain(0), ["iostream"]);
@@ -411,6 +423,7 @@ try {
         await page.close();
     }
     // The next page builds with the stored PCH, without a warm-up.
+    progress("The next page uses the stored PCH");
     {
         const { page } = await openPage(context);
         const build = await compile(page, plain(3));
@@ -431,6 +444,7 @@ try {
         });
         await page.close();
     }
+    progress("A stored PCH that clang cannot read");
     {
         const { page } = await openPage(context);
         // Code with an error first: it fails without the PCH too, but not
@@ -456,6 +470,7 @@ try {
 
     // A stopped build discards the worker, and what it had loaded with it:
     // the next warm-up loads the compiler into a new worker again.
+    progress("A stopped build discards the worker");
     {
         const { page } = await openPage(context);
         let workers = 0;
@@ -507,6 +522,7 @@ try {
         ],
         ["bits/stdc++.h", bits, "usedPch"],
     ]) {
+        progress(`First build of a page: ${kind}`);
         await prepare?.();
         const cold = [],
             warmed = [],

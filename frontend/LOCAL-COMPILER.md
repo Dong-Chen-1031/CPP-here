@@ -397,7 +397,9 @@ npx astro sync && npx wrangler types && npx tsc --noEmit
 ```
 
 Set `CHROME_PATH` to use an installed Chrome. `CASE`, `AFTER` and `MAX_MS`
-filter the regression run.
+filter the regression run, which builds on `PAGES` pages at once (by default
+the number of cores, at most 4). `ROUNDS` sets how many times `warmup.mjs`
+times each first build (default 3).
 
 CI (`.github/workflows/browser-compiler.yml`) runs `pch-rule.mjs`, the
 regression cases (also with `INCLUDES_PCH=1`) and `warmup.mjs` when the
