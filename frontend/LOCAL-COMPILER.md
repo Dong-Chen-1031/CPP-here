@@ -235,6 +235,8 @@ The site is built with a `clangd.wasm` (`../clangd-wasm/`, built by
 
 `npm run dev` and the builds download the tested one for these sources when
 there is none yet, or when the sources changed (`scripts/download-clangd.mjs`).
+Until CI has built and tested those sources, it warns and keeps the one already
+there, or downloads the newest tested one, so you may be testing an older clangd.
 That needs `jq` and the GitHub CLI, logged in (`gh auth login`); without them
 the site runs without clangd. A `clangd.wasm` or `clangd.wasm.gz` you put there
 yourself is kept; `npm run clangd:download` replaces the latter. CI skips this.

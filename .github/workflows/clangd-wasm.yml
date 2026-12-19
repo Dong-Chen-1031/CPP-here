@@ -41,7 +41,7 @@ jobs:
               id: keys
               env:
                   SOURCES: ${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
-                  EDITOR: ${{ hashFiles('clangd-wasm/harness/**', 'frontend/src/compiler/clangd.worker.ts', 'frontend/src/compiler/clangdRanking.ts', 'frontend/src/service/languageService.ts', 'frontend/scripts/clangd.mjs', 'frontend/test/browser/clangd.*', '.github/workflows/clangd-wasm.yml', '.github/scripts/find-clangd-artifact.sh') }}
+                  EDITOR: ${{ hashFiles('clangd-wasm/harness/**', 'frontend/src/compiler/clangd.worker.ts', 'frontend/src/compiler/clangdRanking.ts', 'frontend/src/compiler/config.ts', 'frontend/src/compiler/toolchain.json', 'frontend/src/compiler/toolchainCache.ts', 'frontend/src/service/languageService.ts', 'frontend/scripts/clangd.mjs', 'frontend/scripts/toolchain-id.mjs', 'frontend/test/browser/clangd.*', 'frontend/test/browser/test-env.mjs', '.github/workflows/clangd-wasm.yml', '.github/scripts/find-clangd-artifact.sh') }}
               run: |
                   echo "key=clangd-wasm-$SOURCES" >> "$GITHUB_OUTPUT"
                   echo "editor=clangd-editor-tested-$SOURCES-$EDITOR" >> "$GITHUB_OUTPUT"

@@ -94,7 +94,7 @@
             "head_sampling_rate": 1,
             "destinations": ["posthog"],
         },
-        "issue_detection": {
+        "issues": {
             "enabled": true,
         },
     },

@@ -14,6 +14,7 @@ import {
     type CompletionContext,
     type CompletionResult,
 } from "@codemirror/autocomplete";
+import { linter } from "@codemirror/lint";
 import { Prec, StateEffect, type Extension } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { cppKeywords } from "../config/cppKeywords";
@@ -55,6 +56,8 @@ async function cppCompletions(
 
 const baseExtensions: Extension[] = [
     cpp(),
+    // Keeps clangd's diagnostics when the extensions are reconfigured.
+    linter(null),
     autocompletion({
         override: [cppCompletions],
         positionInfo: positionCompletionInfo,
