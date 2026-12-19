@@ -9,6 +9,7 @@ import { DownloadIcon } from "lucide-react";
 
 import { useAtom } from "jotai";
 import { codeStore } from "@/store/atom";
+import { countLines, track } from "@/lib/productEvents";
 
 import Tip from "@/components/ui/tips";
 import { addAlert } from "@/lib/alert";
@@ -39,8 +40,8 @@ export function DownloadButton({
                         a.download = "main.cpp";
                         a.click();
                         URL.revokeObjectURL(url);
-                        window.posthog?.capture("code_downloaded", {
-                            code_length: code.length,
+                        track("code_downloaded", {
+                            code_lines: countLines(code),
                         });
                         addAlert({
                             title: t("headerActions.downloadedTitle"),

@@ -16,7 +16,7 @@ import { Kbd } from "@/components/ui/kbd";
 import {
     alertFormatFailed,
     ensureFormatterInit,
-    formatCode,
+    formatUserCode,
 } from "@/lib/format";
 
 import { EzIconMotion } from "@/components/IconMotion";
@@ -51,11 +51,10 @@ export function FormatButton({
                         const toSetFormatting = setTimeout(() => {
                             setFormatting(true);
                         }, 80);
-                        formatCode(code)
+                        formatUserCode(code, "button")
                             .then((formatted) => {
                                 setCode(formatted);
                                 setFormattedTimes((p) => p + 1);
-                                window.posthog?.capture("code_formatted");
                             })
                             .catch(alertFormatFailed)
                             .finally(() => {

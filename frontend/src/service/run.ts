@@ -39,10 +39,119 @@ import {
     type BuildTarget,
 } from "./build";
 import { reportRun } from "./statsReport";
+import { track, truncate } from "@/lib/productEvents";
 
 const defaultStore = getDefaultStore();
 
 export type LimitKind = "time" | "output" | "memory";
+
+type Verdict =
+    | "accepted"
+    | "wrong_answer"
+    | "no_expected"
+    | "runtime_error"
+    | "time_limit"
+    | "memory_limit"
+    | "output_limit";
+
+const LIMIT_VERDICT: Record<LimitKind, Verdict> = {
+    time: "time_limit",
+    memory: "memory_limit",
+    output: "output_limit",
+};
+
+const MAX_RUNTIME_ERRORS = 3;
+
+class RunReport {
+    private readonly counts: Record<Verdict, number> = {
+        accepted: 0,
+        wrong_answer: 0,
+        no_expected: 0,
+        runtime_error: 0,
+        time_limit: 0,
+        memory_limit: 0,
+        output_limit: 0,
+    };
+    private ended = 0;
+    private readonly started = performance.now();
+    private maxCaseMs = 0;
+    private outputBytes = 0;
+    private readonly runtimeErrors = new Set<string>();
+    private sent = false;
+
+    constructor(
+        private readonly info: {
+            mode: "single" | "all";
+            compiler: BuildTarget | null;
+            cppVersion: string;
+            caseCount: number;
+            inputBytes: number;
+        },
+    ) {}
+
+    output(text: string) {
+        this.outputBytes += text.length;
+    }
+
+    runtimeError(message: string) {
+        if (this.runtimeErrors.size < MAX_RUNTIME_ERRORS)
+            this.runtimeErrors.add(truncate(message.trim(), 200));
+    }
+
+    caseEnded(verdict: Verdict, caseStarted: number) {
+        if (this.sent) return;
+        this.counts[verdict]++;
+        this.ended++;
+        this.maxCaseMs = Math.max(
+            this.maxCaseMs,
+            Math.round(performance.now() - caseStarted),
+        );
+        if (this.ended >= this.info.caseCount) this.send();
+    }
+
+    send(beacon = false) {
+        if (this.sent) return;
+        this.sent = true;
+        if (currentRun === this) currentRun = undefined;
+        const { mode, compiler, cppVersion, caseCount, inputBytes } = this.info;
+        track(
+            "run_finished",
+            {
+                mode,
+                compiler,
+                cpp_version: cppVersion,
+                case_count: caseCount,
+                ...this.counts,
+                stopped: caseCount - this.ended,
+                all_accepted: this.counts.accepted === caseCount,
+                duration_ms: Math.round(performance.now() - this.started),
+                max_case_ms: this.maxCaseMs,
+                time_limit_s: getTimeLimit(),
+                input_bytes: inputBytes,
+                output_bytes: this.outputBytes,
+                runtime_errors: [...this.runtimeErrors],
+            },
+            { beacon },
+        );
+    }
+}
+
+let currentRun: RunReport | undefined;
+
+function startRunReport(info: ConstructorParameters<typeof RunReport>[0]) {
+    currentRun?.send();
+    currentRun = new RunReport(info);
+    return currentRun;
+}
+
+if (typeof window !== "undefined")
+    window.addEventListener("pagehide", () => currentRun?.send(true));
+
+export function stopRun() {
+    defaultStore.get(codeWorkersStore).forEach((worker) => worker.terminate());
+    defaultStore.set(runStatusStore, "idle");
+    currentRun?.send();
+}
 
 interface RunOptions {
     onStdout?: (output: string) => void;
@@ -344,6 +453,7 @@ export async function handleRunAll(
 
 function reportUnexpected(error: unknown) {
     console.error("Run failed unexpectedly:", error);
+    currentRun?.send();
     defaultStore.get(codeWorkersStore).forEach((worker) => worker.terminate());
     store.set(runStatusStore, "idle");
     showError(String(error));
@@ -364,9 +474,6 @@ export function stopBuild() {
     runGeneration++;
     cancelBuild();
     store.set(runStatusStore, "idle");
-    window.posthog?.capture("code_build_cancelled", {
-        cpp_version: store.get(cppVersionStore),
-    });
 }
 
 /** Whether the build was stopped; the run then ends quietly. */
@@ -413,15 +520,10 @@ async function runSingle({ code, input, target }: RunSingleOptions) {
 
     // Stopped before the build began
     if (generation !== runGeneration) return;
-    const response = await build(code, cppVersion, target);
+    const response = await build(code, cppVersion, target, "run");
     if (buildStopped(generation, response.cancelled)) return;
 
     if (!response.ok || !response.js_code || !response.wasmModule) {
-        window.posthog?.capture("code_build_failed", {
-            cpp_version: cppVersion,
-            mode: "single",
-            compiler: response.target,
-        });
         showError(
             i18next.t("editor:run.buildFailedOutput") +
                 "\n" +
@@ -437,12 +539,18 @@ async function runSingle({ code, input, target }: RunSingleOptions) {
 
     markDiagnostics(response.warnings?.join("\n") ?? "");
 
-    window.posthog?.capture("code_run", {
-        cpp_version: cppVersion,
-        compiler: response.target,
+    const report = startRunReport({
+        mode: "single",
+        compiler: response.target ?? null,
+        cppVersion,
+        caseCount: 1,
+        inputBytes: input.length,
     });
+    const caseStarted = performance.now();
+    let verdict: Verdict = "no_expected";
 
     const addSingleOutput = (type: "stdout" | "stderr", content: string) => {
+        report.output(content);
         addOutputChunk(SINGLE_CASE_ID, { type, content });
         if (store.get(outputStore).length === 0) {
             store.set(outputStore, [{ testCaseId: SINGLE_CASE_ID }]);
@@ -454,13 +562,17 @@ async function runSingle({ code, input, target }: RunSingleOptions) {
         onStdout: (output) => addSingleOutput("stdout", output),
         onStderr: (output) => addSingleOutput("stderr", output),
         onError(error) {
+            verdict = "runtime_error";
+            report.runtimeError(error);
             showError(error);
             alertRuntimeError();
         },
         onLimit(kind) {
+            verdict = LIMIT_VERDICT[kind];
             showLimit(kind);
         },
         onExit() {
+            report.caseEnded(verdict, caseStarted);
             store.set(runStatusStore, "idle");
         },
     });
@@ -533,15 +645,9 @@ async function runAll({
 
     // Stopped before the build began
     if (generation !== runGeneration) return;
-    const response = await build(code, cppVersion, target);
+    const response = await build(code, cppVersion, target, "run_all");
     if (buildStopped(generation, response.cancelled)) return;
     if (!response.ok || !response.js_code || !response.wasmModule) {
-        window.posthog?.capture("code_build_failed", {
-            cpp_version: cppVersion,
-            mode: "all",
-            test_case_count: testCases.length,
-            compiler: response.target,
-        });
         showError(
             i18next.t("editor:run.buildFailedOutput") +
                 "\n" +
@@ -557,10 +663,15 @@ async function runAll({
 
     markDiagnostics(response.warnings?.join("\n") ?? "");
 
-    window.posthog?.capture("code_run_all", {
-        cpp_version: cppVersion,
-        test_case_count: testCases.length,
-        compiler: response.target,
+    const report = startRunReport({
+        mode: "all",
+        compiler: response.target ?? null,
+        cppVersion,
+        caseCount: testCases.length,
+        inputBytes: testCases.reduce(
+            (sum, testCase) => sum + testCase.input.length,
+            0,
+        ),
     });
 
     const wasmModule = response.wasmModule;
@@ -588,6 +699,8 @@ async function runAll({
         if (!testCase) return;
         let collected = "";
         let failed = false;
+        let verdict: Verdict = "no_expected";
+        const caseStarted = performance.now();
         const caseInfo = {
             testCaseId: testCase.id,
             testCaseName: testCase.name,
@@ -612,18 +725,23 @@ async function runAll({
             wasmModule: wasmModule,
             onStdout(output) {
                 collected += output;
+                report.output(output);
                 addCaseOutput("stdout", output);
             },
             onStderr(output) {
+                report.output(output);
                 addCaseOutput("stderr", output);
             },
             onError(error) {
                 failed = true;
+                verdict = "runtime_error";
+                report.runtimeError(error);
                 showError(error, caseInfo);
                 alertRuntimeError(testCase.name);
             },
             onLimit(kind) {
                 failed = true;
+                verdict = LIMIT_VERDICT[kind];
                 showLimit(kind, caseInfo, !limitAlerted);
                 limitAlerted = true;
             },
@@ -641,7 +759,14 @@ async function runAll({
                     store.set(outputStore, (prev) =>
                         upsertCase(prev, { ...caseInfo, status }),
                     );
+                    verdict =
+                        status === "ac"
+                            ? "accepted"
+                            : status === "wa"
+                              ? "wrong_answer"
+                              : "no_expected";
                 }
+                report.caseEnded(verdict, caseStarted);
                 // Not after the user stopped the run or started another one
                 if (
                     generation === runGeneration &&

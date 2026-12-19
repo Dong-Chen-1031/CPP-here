@@ -13,6 +13,7 @@ import {
 } from "@/store/atom";
 import { randomId, useIsMobile } from "@/lib/utils";
 import { addAlert } from "@/lib/alert";
+import { track } from "@/lib/productEvents";
 import { defCodeStore } from "@/store/configStore";
 
 declare global {
@@ -95,10 +96,11 @@ export function ExtensionReceiver() {
                         ? testCasesFromExtension
                         : [...testCasesFromExtension, ...prev],
                 );
-                window.posthog?.capture("extension_test_cases_imported", {
+                track("extension_test_cases_imported", {
                     test_case_count: testCasesFromExtension.length,
                     problem_count: problems.length,
                     problem_name: displayName,
+                    group: problems[0].group ?? null,
                     mode,
                 });
                 setRunMode("all");

@@ -29,7 +29,7 @@ import { getDefaultStore, useAtom, useAtomValue } from "jotai";
 import { handleRun, handleRunAll } from "@/service/run";
 import { addErrorEffect, clearErrorsEffect, errorField } from "./Error";
 import { commandKeyPress } from "@/lib/utils";
-import { alertFormatFailed, formatCode } from "@/lib/format";
+import { alertFormatFailed, formatUserCode } from "@/lib/format";
 import { editorFontSizeStore, editorTabSizeStore } from "@/store/configStore";
 import {
     languageServiceCompletions,
@@ -182,7 +182,7 @@ function CppEditor({
 
             if (event.code === "KeyF" && event.altKey && event.shiftKey) {
                 const code = defaultStore.get(codeStore);
-                formatCode(code)
+                formatUserCode(code, "shortcut")
                     .then((formatted) => {
                         defaultStore.set(codeStore, formatted);
                     })

@@ -28,6 +28,7 @@ import { cn, randomId, useIsMobile } from "@/lib/utils";
 import { handleRunAll } from "@/service/run";
 import { outputStore, type OutputCase } from "@/store/outputStore";
 import { addAlert, UNDO_ALERT_MS } from "@/lib/alert";
+import { track } from "@/lib/productEvents";
 import { AnimatePresence, motion } from "motion/react";
 import { ReducedMotion, spring } from "@/lib/motion";
 import { useTranslation } from "react-i18next";
@@ -80,7 +81,7 @@ export default function TestCasePanel({
     function deleteTestCase(testCase: TestCase) {
         const index = testCases.findIndex((tc) => tc.id === testCase.id);
         setTestCases((prev) => prev.filter((tc) => tc.id !== testCase.id));
-        window.posthog?.capture("test_case_deleted");
+        track("test_case_deleted", {});
         addAlert({
             title: t("testCase.deletedTitle", { name: testCase.name }),
             icon: <Trash className="w-4 h-4" />,
@@ -112,7 +113,7 @@ export default function TestCasePanel({
             expectedOutput: expected,
         };
         setTestCases((prev) => [...prev, newTestCase]);
-        window.posthog?.capture("test_case_added", {
+        track("test_case_added", {
             has_expected_output: !!expected,
         });
     }

@@ -21,6 +21,7 @@ from settings import settings
 from utils import cache
 from utils.cache import add_build_stats
 from utils.log import logger
+from utils.posthog import capture_event
 from utils.verify import need_token
 
 router = APIRouter(prefix="/api")
@@ -95,9 +96,12 @@ class BuildResponse(BaseModel):
     errors: list[str] = []
     warnings: list[str] = []
     unavailable: bool = False
+    cached: bool = False
+    compile_ms: int | None = None
 
     metric_status: Literal["success", "failure", "cache", "error"] = Field("success")
     wasm_size_bytes: int | None = Field(default=0)
+    waited_in_flight: bool = Field(default=False, exclude=True)
 
 
 _in_flight: dict[str, asyncio.Event] = {}
@@ -153,6 +157,25 @@ def log_build_request(func):
         if result.wasm_size_bytes:
             span.set_attribute("build.wasm_size_bytes", result.wasm_size_bytes)
 
+        capture_event(
+            "server_build_completed",
+            {
+                "outcome": {
+                    "success": "success",
+                    "cache": "success",
+                    "failure": "compile_error",
+                    "error": "unavailable",
+                }[result.metric_status],
+                "cache_hit": result.cached,
+                "waited_in_flight": result.waited_in_flight,
+                "cpp_version": cpp_version,
+                "code_lines": code_lines,
+                "wasm_size_bytes": result.wasm_size_bytes or None,
+                "compile_ms": result.compile_ms,
+                "total_ms": round(elapsed * 1000),
+            },
+        )
+
         if settings.BUILD_STATS:
             with tracer.start_as_current_span("build.record_stats"):
                 await add_build_stats(
@@ -194,6 +217,7 @@ async def _lookup_cache(case_id: str) -> BuildResponse | None:
             js_code=(await read_file(str(js_path))),
             metric_status="cache",
             wasm_size_bytes=wasm_size,
+            cached=True,
         )
 
     logger.warning(f"Cache files missing for {case_id}, invalidating and rebuilding")
@@ -215,12 +239,14 @@ async def build_cpp(
     # step, so exactly one caller becomes the owner.
     event = asyncio.Event()
     owns_build = False
+    waited = False
     use_cache = settings.BUILD_CACHE
     if use_cache:
         output_path = pathlib.Path(settings.CACHE_PATH) / case_id
         for _ in range(_DEDUP_MAX_WAITS + 1):
             cached = await lookup_cache(case_id)
             if cached:
+                cached.waited_in_flight = waited
                 return cached
 
             owner = _in_flight.setdefault(case_id, event)
@@ -228,6 +254,7 @@ async def build_cpp(
                 owns_build = True
                 break
             # Someone else is building the same code — wait, then re-check the cache.
+            waited = True
             with tracer.start_as_current_span("build.wait_in_flight"):
                 await owner.wait()
 
@@ -244,6 +271,7 @@ async def build_cpp(
     js_name = "build.js"
     wasm_name = "build.wasm"
 
+    compile_started = time.perf_counter()
     try:
         try:
             build_logs = await build(
@@ -262,7 +290,10 @@ async def build_cpp(
                 errors=[logs if logs and not e.server_fault else str(e)],
                 unavailable=e.server_fault,
                 metric_status="error" if e.server_fault else "failure",
+                compile_ms=round((time.perf_counter() - compile_started) * 1000),
+                waited_in_flight=waited,
             )
+        compile_ms = round((time.perf_counter() - compile_started) * 1000)
 
         with tracer.start_as_current_span("build.finalize"):
             worker_code = f"\n\n// Worker code\n{WORKER_CODE}"
@@ -288,6 +319,8 @@ async def build_cpp(
             warnings=[warnings] if warnings else [],
             wasm_size_bytes=wasm_size,
             metric_status="success",
+            compile_ms=compile_ms,
+            waited_in_flight=waited,
         )
     finally:
         if not use_cache:

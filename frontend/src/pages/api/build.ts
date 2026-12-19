@@ -16,6 +16,8 @@ const ResponseSchema = z.object({
     ok: z.boolean(),
     // The builder node failed for a reason other than the code
     unavailable: z.boolean().optional(),
+    cached: z.boolean().optional(),
+    compile_ms: z.number().nullish(),
 });
 
 const BuilderResponseSchema = ResponseSchema.extend({
@@ -115,6 +117,8 @@ export const buildAPI = makeAPI({
                 errors: data.errors,
                 warnings: data.warnings,
                 ok: data.ok,
+                cached: data.cached,
+                compile_ms: data.compile_ms,
             },
             { success: !data.unavailable },
         );

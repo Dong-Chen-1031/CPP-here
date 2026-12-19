@@ -9,7 +9,7 @@
         PUBLIC_POSTHOG_HOST,
         PUBLIC_POSTHOG_PROJECT_TOKEN,
     } from "astro:env/client";
-    import { privacyMode } from "@/lib/privacy";
+    import { PRIVACY_MODE_LEFT_KEY, privacyMode } from "@/lib/privacy";
 
     // The full bundle is ~218 KB, so it loads once the page has finished
     // loading and the main thread is idle, keeping it off the LCP critical
@@ -63,12 +63,28 @@
         // structurally incompatible type declarations.
         window.posthog = posthog as unknown as PostHog;
         for (const args of queued.splice(0)) posthog.capture(...args);
+        reportPrivacyModeLeft();
 
         // Called at once with the flags cached from the last visit, then
         // again with fresh ones. A failed load keeps the stored values.
         posthog.onFeatureFlags((_flags, variants, context) => {
             if (!context?.errorsLoading)
                 getDefaultStore().set(featureFlagsStore, variants);
+        });
+    }
+
+    // Privacy mode sends nothing, so the page it reloads into reports its end.
+    function reportPrivacyModeLeft() {
+        try {
+            if (!sessionStorage.getItem(PRIVACY_MODE_LEFT_KEY)) return;
+            sessionStorage.removeItem(PRIVACY_MODE_LEFT_KEY);
+        } catch {
+            return;
+        }
+        window.posthog?.capture("setting_changed", {
+            setting: "privacy_mode",
+            value: false,
+            previous: true,
         });
     }
 

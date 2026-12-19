@@ -102,6 +102,11 @@ try {
             warm.build?.warmed !== true ||
             warm.build?.cold !== false ||
             warm.build?.[pch] !== true ||
+            warm.build?.outcome !== "success" ||
+            warm.build?.compiler !== "browser" ||
+            warm.run?.case_count !== 1 ||
+            warm.run?.no_expected !== 1 ||
+            warm.run?.stopped !== 0 ||
             warmUpStartedMs < 3_000
         )
             throw Error("Warm-up failed");

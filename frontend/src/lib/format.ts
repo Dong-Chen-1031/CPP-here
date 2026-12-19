@@ -3,6 +3,7 @@ import init, { format, type Style } from "@wasm-fmt/clang-format/vite";
 import { getDefaultStore } from "jotai";
 import i18next from "i18next";
 import { addAlert } from "@/lib/alert";
+import { track, truncate } from "@/lib/productEvents";
 
 let initPromise: Promise<unknown> | null = null;
 const defaultStore = getDefaultStore();
@@ -54,6 +55,29 @@ export async function formatCode(
         style = JSON.stringify(style);
     }
     return format(code, "main.cpp", style);
+}
+
+export async function formatUserCode(
+    code: string,
+    source: "button" | "shortcut",
+) {
+    const started = performance.now();
+    const report = (success: boolean, error?: unknown) =>
+        track("code_formatted", {
+            success,
+            source,
+            duration_ms: Math.round(performance.now() - started),
+            style: defaultStore.get(codeFormatStyle),
+            error: error === undefined ? undefined : truncate(String(error)),
+        });
+    try {
+        const formatted = await formatCode(code);
+        report(true);
+        return formatted;
+    } catch (error) {
+        report(false, error);
+        throw error;
+    }
 }
 
 export function alertFormatFailed(err: unknown) {

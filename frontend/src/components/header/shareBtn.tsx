@@ -13,6 +13,7 @@ import { addAlert } from "@/lib/alert";
 import Tip from "@/components/ui/tips";
 import { EzIconMotion } from "@/components/IconMotion";
 import { shareCode } from "@/service/share";
+import { track } from "@/lib/productEvents";
 import { cn } from "@/lib/utils";
 import { usePrivacyMode } from "@/lib/usePrivacyMode";
 
@@ -114,7 +115,8 @@ export function ShareButton({
 
                                 const copied = await clipboardWritePromise;
 
-                                window.posthog?.capture("code_shared", {
+                                track("code_shared", {
+                                    success: true,
                                     clipboard_copied: copied,
                                 });
 
@@ -137,6 +139,10 @@ export function ShareButton({
                                 setSharedTimes((p) => p + 1);
                             } else {
                                 rejectUrl(new Error("share_failed"));
+                                track("code_shared", {
+                                    success: false,
+                                    clipboard_copied: false,
+                                });
                                 console.error(
                                     "Failed to share code:",
                                     result.errors,
@@ -151,6 +157,10 @@ export function ShareButton({
                             }
                         } catch (error) {
                             rejectUrl(error);
+                            track("code_shared", {
+                                success: false,
+                                clipboard_copied: false,
+                            });
                             console.error(
                                 "Unexpected error while sharing code:",
                                 error,

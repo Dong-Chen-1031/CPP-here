@@ -18,6 +18,15 @@ import { waitForJwt } from "@/lib/apiClient";
 import { openToolchainCache } from "@/compiler/toolchainCache";
 import { isOffline } from "@/lib/offline";
 import { privacyMode } from "@/lib/privacy";
+import {
+    codeHash,
+    countLines,
+    diagnostics,
+    includedHeaders,
+    track,
+    truncate,
+    type BuildOutcome,
+} from "@/lib/productEvents";
 import { serverBuild } from "./serverBuild";
 import { failedBuild } from "./buildResult";
 import {
@@ -34,6 +43,17 @@ import {
 } from "./browserBuild";
 
 export type BuildTarget = "browser" | "server";
+
+export type BuildTrigger = "run" | "run_all";
+
+export interface BuildTelemetry {
+    cache?: "page" | "server";
+    compileMs?: number;
+    requestMs?: number;
+    cold?: boolean;
+    warmed?: boolean;
+    pchWaitMs?: number;
+}
 
 export interface BuildResult {
     ok: boolean;
@@ -60,7 +80,17 @@ export interface BuildResult {
     target?: BuildTarget;
     /** Auto mode tried the other compiler too. */
     triedBoth?: boolean;
+    /** Auto mode could not use this compiler and built with `target`. */
+    fallbackFrom?: BuildTarget;
+    telemetry?: BuildTelemetry;
 }
+
+interface BuildWaits {
+    verifyMs: number;
+    downloadMs: number;
+}
+
+const elapsedSince = (start: number) => Math.round(performance.now() - start);
 
 /** The compiler the current build uses; null while not building. */
 export const buildingWithStore = atom<{
@@ -358,6 +388,7 @@ async function buildInBrowser(
     cppVersion: string,
     stop: Promise<null>,
     offerAuto: boolean,
+    waits: BuildWaits,
     fallbackFrom?: BuildTarget,
 ): Promise<BuildResult | null> {
     const downloading = !(await isBrowserCompilerDownloaded());
@@ -372,11 +403,13 @@ async function buildInBrowser(
             leaveDownload = () => resolve(null);
         });
         // Stopping leaves the download running: the next build can use it.
+        const downloadStarted = performance.now();
         const downloaded = await Promise.race([
             downloadBrowserCompiler("build"),
             left,
             stop,
         ]);
+        waits.downloadMs += elapsedSince(downloadStarted);
         leaveDownload = undefined;
         if (downloaded === null) return null;
         if (!downloaded)
@@ -396,6 +429,7 @@ async function buildWith(
     cppVersion: string,
     stop: Promise<null>,
     offerAuto: boolean,
+    waits: BuildWaits,
     fallbackFrom?: BuildTarget,
 ): Promise<BuildResult | null> {
     let result: BuildResult | null;
@@ -414,7 +448,9 @@ async function buildWith(
             fallbackFrom,
         });
         // null: stopped while verifying
+        const verifyStarted = performance.now();
         const jwt = verifying ? await Promise.race([waitForJwt(), stop]) : true;
+        if (verifying) waits.verifyMs += elapsedSince(verifyStarted);
         if (jwt === null) return null;
         if (verifying)
             store.set(buildingWithStore, {
@@ -433,10 +469,11 @@ async function buildWith(
             cppVersion,
             stop,
             offerAuto,
+            waits,
             fallbackFrom,
         );
     }
-    return result && { ...result, target };
+    return result && { ...result, target, fallbackFrom };
 }
 
 /**
@@ -448,6 +485,27 @@ async function buildWith(
 export async function build(
     code: string,
     cppVersion: string,
+    target?: BuildTarget,
+    trigger: BuildTrigger = "run",
+): Promise<BuildResult> {
+    const started = performance.now();
+    const waits: BuildWaits = { verifyMs: 0, downloadMs: 0 };
+    const result = await buildChoosing(code, cppVersion, waits, target);
+    reportBuilt(result, {
+        code,
+        cppVersion,
+        trigger,
+        forced: !!target,
+        durationMs: elapsedSince(started),
+        waits,
+    });
+    return result;
+}
+
+async function buildChoosing(
+    code: string,
+    cppVersion: string,
+    waits: BuildWaits,
     target?: BuildTarget,
 ): Promise<BuildResult> {
     let chosen = target;
@@ -482,6 +540,7 @@ export async function build(
                 cppVersion,
                 stop,
                 offerAuto,
+                waits,
             );
             if (stopped || result?.cancelled) return cancelled();
             // Left the download: now in auto mode, choose again.
@@ -501,6 +560,7 @@ export async function build(
                         cppVersion,
                         stop,
                         false,
+                        waits,
                         failed,
                     );
                     if (stopped || fallback?.cancelled) return cancelled();
@@ -537,6 +597,73 @@ export async function build(
         // load it again for the next build.
         scheduleWarmUp();
     }
+}
+
+function outcomeOf(result: BuildResult): BuildOutcome {
+    if (result.cancelled) return "cancelled";
+    if (result.ok) return "success";
+    return result.unavailable ? "unavailable" : "compile_error";
+}
+
+function reportBuilt(
+    result: BuildResult,
+    context: {
+        code: string;
+        cppVersion: string;
+        trigger: BuildTrigger;
+        forced: boolean;
+        durationMs: number;
+        waits: BuildWaits;
+    },
+) {
+    const { code, cppVersion, waits } = context;
+    const outcome = outcomeOf(result);
+    const telemetry = result.telemetry ?? {};
+    const browser = result.target === "browser";
+    const errors = diagnostics(result.errors, "error");
+    const warnings = diagnostics(result.warnings, "warning");
+    const compileError = outcome === "compile_error";
+    const compiled = browser && outcome !== "cancelled";
+    track("code_built", {
+        compiler: result.target ?? null,
+        outcome,
+        trigger: context.trigger,
+        forced: context.forced,
+        fallback_from: result.fallbackFrom ?? null,
+        cpp_version: cppVersion,
+        duration_ms: context.durationMs,
+        compile_ms: telemetry.compileMs,
+        request_ms: telemetry.requestMs,
+        verify_ms: waits.verifyMs || undefined,
+        download_ms: waits.downloadMs || undefined,
+        pch_wait_ms: telemetry.pchWaitMs,
+        cache: telemetry.cache ?? "none",
+        cold: browser ? telemetry.cold : undefined,
+        warmed: browser ? telemetry.warmed : undefined,
+        used_pch: compiled ? !!result.usedPch : undefined,
+        used_includes_pch: compiled ? !!result.usedIncludesPch : undefined,
+        needs_exceptions: compiled ? needsExceptions(result) : undefined,
+        code_lines: countLines(code),
+        code_hash: codeHash(code, cppVersion),
+        headers: includedHeaders(code),
+        wasm_size_bytes: result.wasmSizeBytes,
+        warning_count: warnings.count,
+        error_count: compileError ? errors.count : 0,
+        warnings: warnings.messages.length ? warnings.messages : undefined,
+        // No match (a timeout, a link failure): the first message as it is.
+        errors: compileError
+            ? errors.messages.length
+                ? errors.messages
+                : result.errors
+                      .filter(Boolean)
+                      .slice(0, 1)
+                      .map((text) => truncate(text, 200))
+            : undefined,
+        error:
+            outcome === "unavailable"
+                ? truncate(result.errors.filter(Boolean).join("\n"))
+                : undefined,
+    });
 }
 
 /** Prefixes each error with the compiler that reported it. */

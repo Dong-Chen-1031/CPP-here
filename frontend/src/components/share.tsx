@@ -20,6 +20,7 @@ import { importOutputCases, outputStore } from "@/store/outputStore";
 import { Spinner } from "./ui/spinner";
 import { addAlert } from "@/lib/alert";
 import { privacyMode } from "@/lib/privacy";
+import { track } from "@/lib/productEvents";
 import Tip from "@/components/ui/tips";
 
 export function ShareReceiveDialog() {
@@ -51,6 +52,7 @@ export function ShareReceiveDialog() {
         if (urlParams.has("shareId")) {
             setShareId(urlParams.get("shareId"));
             setShowDialog(true);
+            track("share_link_opened", {});
             // Kept in privacy mode: turning it off reloads the page, which
             // then offers the shared code again.
             if (!privacyMode) history.replaceState(null, "", "/editor/");
@@ -139,6 +141,13 @@ export function ShareReceiveDialog() {
                                 e.preventDefault();
                                 setLoading(true);
                                 fetchSharedCode(shareId!).then(async (res) => {
+                                    track("shared_code_imported", {
+                                        success: res.ok,
+                                        code: checkedItems.code,
+                                        input: checkedItems.input,
+                                        test_cases: checkedItems.testCase,
+                                        output: checkedItems.output,
+                                    });
                                     if (!res.ok) {
                                         setLoading(false);
                                         addAlert({

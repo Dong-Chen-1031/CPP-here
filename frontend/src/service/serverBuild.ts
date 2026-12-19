@@ -28,12 +28,14 @@ export async function serverBuild(
     cppVersion: string,
 ): Promise<BuildResult> {
     const hit = cache.get(code, cppVersion);
-    if (hit) return hit;
+    if (hit) return { ...hit, telemetry: { cache: "page" } };
     try {
+        const started = performance.now();
         const response = await callAPI<buildAPI>("/api/build", {
             code,
             cppVersion,
         });
+        const requestMs = Math.round(performance.now() - started);
         // Anything but a build result (a misconfigured PUBLIC_API_URL serving
         // HTML, a proxy page) means the server cannot be used.
         if (typeof response?.ok !== "boolean")
@@ -51,12 +53,17 @@ export async function serverBuild(
             errors: response.errors ?? [],
             warnings: response.warnings,
             unavailable,
+            telemetry: {
+                cache: response.cached ? "server" : undefined,
+                compileMs: response.compile_ms ?? undefined,
+                requestMs,
+            },
         };
         if (result.ok) {
             try {
-                result.wasmModule = await WebAssembly.compile(
-                    base64ToBytes(response.wasm_base64),
-                );
+                const wasm = base64ToBytes(response.wasm_base64);
+                result.wasmSizeBytes = wasm.byteLength;
+                result.wasmModule = await WebAssembly.compile(wasm);
             } catch (error) {
                 console.error("Invalid wasm from the server:", error);
                 return failedBuild(

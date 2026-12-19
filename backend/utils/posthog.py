@@ -1,5 +1,6 @@
 import logging
 from contextvars import ContextVar
+from typing import Any
 
 from fastapi.applications import FastAPI
 from fastapi.requests import Request
@@ -30,15 +31,45 @@ posthog = (
 x_posthog_session_id: ContextVar[str | None] = ContextVar(
     "X-PostHog-Session-ID", default=None
 )
+x_posthog_distinct_id: ContextVar[str | None] = ContextVar(
+    "X-PostHog-Distinct-ID", default=None
+)
 
 
 def add_posthog_middleware(app: FastAPI):
     @app.middleware("http")
     async def posthog_middleware(request: Request, call_next):
         x_posthog_session_id.set(request.headers.get("X-PostHog-Session-ID"))
+        x_posthog_distinct_id.set(request.headers.get("X-PostHog-Distinct-ID"))
         return await call_next(request)
 
     return posthog_middleware
+
+
+# Shared: a random ID per event would count as a new user each time.
+ANONYMOUS_DISTINCT_ID = "cpp-here-builder-anonymous"
+
+
+def capture_event(event: str, properties: dict[str, Any]) -> None:
+    if not posthog:
+        return
+    distinct_id = x_posthog_distinct_id.get() or None
+    session_id = x_posthog_session_id.get()
+    props: dict[str, Any] = {**properties, "has_client_id": distinct_id is not None}
+    if session_id:
+        props["$session_id"] = session_id
+    if not distinct_id:
+        props["$process_person_profile"] = False
+    try:
+        posthog.capture(
+            event,
+            distinct_id=distinct_id or ANONYMOUS_DISTINCT_ID,
+            properties=props,
+        )
+    except Exception:
+        logging.getLogger(__name__).warning(
+            "Failed to capture %s", event, exc_info=True
+        )
 
 
 # Posthog

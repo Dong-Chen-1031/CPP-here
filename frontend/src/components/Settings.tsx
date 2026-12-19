@@ -28,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { privacyMode, setPrivacyMode } from "@/lib/privacy";
+import { track } from "@/lib/productEvents";
 import { MAX_TIMEOUT_S, NO_TIME_LIMIT } from "@/config/runLimits";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { addAlert, UNDO_ALERT_MS } from "@/lib/alert";
@@ -451,6 +452,7 @@ export function Settings({ allLangs }: SettingsProps) {
     // Applied by a reload, so a dialog says so first.
     const confirmPrivacyMode = (on: boolean) => {
         const key = on ? "enable" : "disable";
+        if (on) track("privacy_mode_dialog_opened", {});
         setAlertDialog({
             title: t(`privacy.${key}Title`),
             description: t(`privacy.${key}Description`),
@@ -486,11 +488,14 @@ export function Settings({ allLangs }: SettingsProps) {
     const handleLanguageChange = (newLang: string | null) => {
         if (newLang) {
             setLocalLang(newLang);
+            const previous = i18n.language;
             i18n.changeLanguage(allLangs[newLang]);
             rememberLang(allLangs[newLang]);
             setComboOpen(false);
-            window.posthog?.capture("settings_language_changed", {
-                language: allLangs[newLang],
+            track("setting_changed", {
+                setting: "ui_language",
+                value: allLangs[newLang],
+                previous,
             });
         }
     };
@@ -573,10 +578,11 @@ export function Settings({ allLangs }: SettingsProps) {
                               onValueChange={(value) => {
                                   const mode = value as CompilerMode;
                                   setCompilerMode(mode);
-                                  window.posthog?.capture(
-                                      "settings_compiler_changed",
-                                      { compiler: mode },
-                                  );
+                                  track("setting_changed", {
+                                      setting: "compiler_mode",
+                                      value: mode,
+                                      previous: compilerMode,
+                                  });
                                   if (
                                       mode === "browser" &&
                                       downloadProgress === NOT_DOWNLOADED
@@ -621,10 +627,11 @@ export function Settings({ allLangs }: SettingsProps) {
                               checked={languageFeaturesOn}
                               onCheckedChange={(on: boolean) => {
                                   setLanguageFeatures(on);
-                                  window.posthog?.capture(
-                                      "settings_language_features_changed",
-                                      { enabled: on },
-                                  );
+                                  track("setting_changed", {
+                                      setting: "language_features",
+                                      value: on,
+                                      previous: languageFeaturesOn,
+                                  });
                               }}
                               aria-label={t("settings.languageFeatures")}
                           />
@@ -730,7 +737,14 @@ export function Settings({ allLangs }: SettingsProps) {
             min: NO_TIME_LIMIT,
             step: 1,
             value: timeLimit,
-            setValue: setTimeLimit,
+            setValue: (seconds: number) => {
+                track("setting_changed", {
+                    setting: "time_limit",
+                    value: seconds,
+                    previous: timeLimit,
+                });
+                setTimeLimit(seconds);
+            },
             allowZero: false,
             max: MAX_TIMEOUT_S,
         },
@@ -761,7 +775,17 @@ export function Settings({ allLangs }: SettingsProps) {
             type: "Custom",
             description: t("settings.codeFormatStyleDesc"),
             render: () => (
-                <Select value={formatStyle} onValueChange={setFormatStyle}>
+                <Select
+                    value={formatStyle}
+                    onValueChange={(style) => {
+                        track("setting_changed", {
+                            setting: "format_style",
+                            value: style,
+                            previous: formatStyle,
+                        });
+                        setFormatStyle(style);
+                    }}
+                >
                     <SelectTrigger className="w-full max-w-30">
                         <SelectValue />
                     </SelectTrigger>
@@ -805,6 +829,7 @@ export function Settings({ allLangs }: SettingsProps) {
                     formatStyle: store.get(codeFormatStyle),
                 };
                 resetSettingsAtoms();
+                track("settings_reset", {});
                 setResetTimes((p) => p + 1);
                 addAlert({
                     title: t("settings.resetSettingsDoneTitle"),

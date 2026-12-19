@@ -148,9 +148,11 @@ const captured: Captured[] = [];
     await handleRun({ code: warmUpCodes[code], input: "41" });
     while (store.get(runStatusStore) !== "idle")
         await new Promise((r) => setTimeout(r, 20));
-    const build = captured.find((c) => c.event === "browser_compiler_build");
+    const build = captured.find((c) => c.event === "code_built");
+    const run = captured.find((c) => c.event === "run_finished");
     return {
         output: await getOutputString("single"),
         build: build?.properties,
+        run: run?.properties,
     };
 };

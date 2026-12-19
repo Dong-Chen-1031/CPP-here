@@ -15,6 +15,7 @@ import type { BuildResult } from "./build";
 import { createBuildCache } from "./buildCache";
 import { failedBuild as failed } from "./buildResult";
 import { reportBuild } from "./statsReport";
+import { track, truncate } from "@/lib/productEvents";
 
 export const NOT_DOWNLOADED = -1;
 export const DOWNLOADED = 101;
@@ -49,11 +50,6 @@ const cache = createBuildCache();
 
 /** What started a download, reported to PostHog. */
 export type DownloadTrigger = "build" | "background" | "settings";
-
-function capture(event: string, properties: Record<string, unknown>) {
-    if (typeof window !== "undefined")
-        window.posthog?.capture(event, properties);
-}
 
 export function toolchainBase() {
     return new URL(
@@ -157,7 +153,7 @@ export function downloadBrowserCompiler(
                 }),
             );
             store.set(browserCompilerProgressStore, DOWNLOADED);
-            capture("browser_compiler_download", {
+            track("browser_compiler_download_finished", {
                 success: true,
                 trigger,
                 duration_ms: Math.round(performance.now() - started),
@@ -169,13 +165,13 @@ export function downloadBrowserCompiler(
             abort.abort();
             console.error("In-browser compiler download failed:", error);
             store.set(browserCompilerProgressStore, NOT_DOWNLOADED);
-            capture("browser_compiler_download", {
+            track("browser_compiler_download_finished", {
                 success: false,
                 trigger,
                 duration_ms: Math.round(performance.now() - started),
                 bytes,
                 files: fileCount,
-                error: String(error).slice(0, 300),
+                error: truncate(String(error)),
             });
             return false;
         } finally {
@@ -208,12 +204,6 @@ export function browserBuild(
         if (stops !== stopsBefore) return cancelledBuild();
         return compile(source, std, stopsBefore).catch((error) => {
             console.error("In-browser build failed:", error);
-            capture("browser_compiler_build", {
-                success: false,
-                cpp_version: std,
-                failure: "exception",
-                error: String(error).slice(0, 300),
-            });
             return failed(String(error));
         });
     });
@@ -324,18 +314,29 @@ async function warmUp(std: string, source: string, pch: boolean) {
     const includes =
         headers !== "pch" && headers.length > 0 && idle ? headers : undefined;
     if (!prime && !loadPch && !includes) return true;
+    const started = performance.now();
     const reply = await ask({
         std,
         base: toolchainBase(),
         warm: { pch: loadPch, prime, includes },
     });
+    const report = (success: boolean, error?: string) =>
+        track("browser_compiler_warmed_up", {
+            success,
+            cpp_version: std,
+            duration_ms: Math.round(performance.now() - started),
+            primed: prime,
+            loaded_pch: loadPch,
+            includes_pch: !!includes,
+            error: error === undefined ? undefined : truncate(error),
+        });
     if (!reply.data?.ok) {
-        console.warn(
-            "In-browser compiler warm-up failed:",
-            reply.data?.errors?.join("\n") ?? reply.error,
-        );
+        const error = reply.data?.errors?.join("\n") ?? reply.error;
+        console.warn("In-browser compiler warm-up failed:", error);
+        report(false, error ?? "unknown");
         return false;
     }
+    report(true);
     if (prime) ready.add("toolchain");
     if (reply.data.usedPch) ready.add("pch:" + std);
     warmed = true;
@@ -352,17 +353,14 @@ async function compile(
             return failed(i18next.t("editor:compiler.downloadFailed"));
     const hit = cache.get(source, std);
     if (hit) {
-        capture("browser_compiler_build", {
-            success: true,
-            cpp_version: std,
-            cached: true,
-            duration_ms: 0,
-        });
         reportBuild(source, hit, 0);
-        return { ...hit, durationMs: 0 };
+        return { ...hit, durationMs: 0, telemetry: { cache: "page" } };
     }
+    let pchWaitMs: number | undefined;
     if (startsWithStdcxx(source)) {
+        const waitStarted = performance.now();
         await waitForPchDownload(std);
+        pchWaitMs = Math.round(performance.now() - waitStarted) || undefined;
         if (stops !== stopsBefore) return cancelledBuild();
     }
     // The first job in a worker also loads the toolchain into it.
@@ -375,30 +373,13 @@ async function compile(
         ready.add("toolchain");
         if (result.usedPch) ready.add("pch:" + std);
     }
-    // Compile errors stay out: they quote the user's code.
-    capture("browser_compiler_build", {
-        success: result.ok,
-        cpp_version: std,
-        cached: false,
-        cold,
-        warmed: warm,
-        used_pch: !!result.usedPch,
-        used_includes_pch: !!result.usedIncludesPch,
-        duration_ms: durationMs,
-        failure: result.ok
-            ? undefined
-            : result.cancelled
-              ? "cancelled"
-              : result.unavailable
-                ? "unavailable"
-                : "compile_error",
-        error: result.unavailable
-            ? result.errors.join("\n").slice(0, 300)
-            : undefined,
-    });
     cache.set(source, std, result);
     reportBuild(source, result, durationMs);
-    return { ...result, durationMs };
+    return {
+        ...result,
+        durationMs,
+        telemetry: { compileMs: durationMs, cold, warmed: warm, pchWaitMs },
+    };
 }
 
 /** What compile.worker.ts sends back. */

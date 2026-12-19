@@ -14,10 +14,10 @@ import { ChevronDownIcon, SquareIcon, TestTubes } from "lucide-react";
 import { Play } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 
-import { getDefaultStore, useAtom, useAtomValue } from "jotai";
-import { codeWorkersStore, runModeStore, runStatusStore } from "@/store/atom";
+import { useAtom, useAtomValue } from "jotai";
+import { runModeStore, runStatusStore } from "@/store/atom";
 
-import { handleRun, handleRunAll, stopBuild } from "@/service/run";
+import { handleRun, handleRunAll, stopBuild, stopRun } from "@/service/run";
 import { buildingWithStore, prepareBuild } from "@/service/build";
 import { browserCompilerProgressStore } from "@/service/browserBuild";
 
@@ -90,7 +90,6 @@ export function RunButton({
     onClick?: (e: React.MouseEvent) => void;
 }) {
     const [runMode, setRunMode] = useAtom(runModeStore);
-    const defaultStore = getDefaultStore();
     const [runStatus] = useAtom(runStatusStore);
     const lastWidthRef = React.useRef([8.2]);
     const runBtnGroupRef = React.useRef<HTMLDivElement>(
@@ -143,11 +142,7 @@ export function RunButton({
                             return;
                         }
                         if (runStatus === "running") {
-                            defaultStore
-                                .get(codeWorkersStore)
-                                .forEach((worker) => worker.terminate());
-                            defaultStore.set(runStatusStore, "idle");
-
+                            stopRun();
                             return;
                         }
                         if (runMode === "single") {

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { useAtom } from "jotai";
 import { cppVersionStore } from "@/store/atom";
+import { track } from "@/lib/productEvents";
 
 import { cn } from "@/lib/utils";
 import { useEffect } from "react";
@@ -39,6 +40,11 @@ export function CppVersionSelect({
         <Select
             value={cppVersionClient}
             onValueChange={(version) => {
+                track("setting_changed", {
+                    setting: "cpp_version",
+                    value: version,
+                    previous: cppVersion,
+                });
                 setCppVersion(version);
                 onSelect?.(version);
             }}

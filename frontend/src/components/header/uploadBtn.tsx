@@ -9,6 +9,7 @@ import { Upload } from "lucide-react";
 
 import { useStore } from "jotai";
 import { codeStore } from "@/store/atom";
+import { countLines, track } from "@/lib/productEvents";
 
 import Tip from "@/components/ui/tips";
 import { addAlert, UNDO_ALERT_MS } from "@/lib/alert";
@@ -34,9 +35,13 @@ export function UploadButton({
             if (typeof content !== "string") return;
             const previous = store.get(codeStore);
             store.set(codeStore, content);
-            window.posthog?.capture("code_uploaded", {
+            const dot = file.name.lastIndexOf(".");
+            track("code_uploaded", {
                 file_name: file.name,
-                file_size: file.size,
+                file_extension:
+                    dot > 0 ? file.name.slice(dot + 1).toLowerCase() : "",
+                file_bytes: file.size,
+                code_lines: countLines(content),
             });
             addAlert({
                 title: t("headerActions.uploadedTitle", { name: file.name }),

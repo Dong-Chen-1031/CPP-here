@@ -23,6 +23,7 @@ import {
 } from "@/compiler/toolchainCache";
 import { definitionLink } from "@/lib/definitionLink";
 import { privacyMode } from "@/lib/privacy";
+import { track, truncate } from "@/lib/productEvents";
 import { cppVersionStore } from "@/store/atom";
 import { languageFeaturesStore } from "@/store/configStore";
 import { featureFlagsStore } from "@/store/featureFlagStore";
@@ -129,10 +130,6 @@ async function waitsForSaveData(url: string): Promise<boolean> {
     );
 }
 
-function capture(event: string, properties: Record<string, unknown>) {
-    window.posthog?.capture(event, properties);
-}
-
 /** As the next build would compile it. */
 const compileOptions = () => ({
     std: store.get(cppVersionStore),
@@ -177,8 +174,8 @@ function start(clangd: string, onReady: (client: LSPClient) => void) {
     });
     worker.addEventListener("error", (event) => {
         console.warn("Editor language service failed:", event.message);
-        capture("editor_language_service_failed", {
-            error: String(event.message).slice(0, 300),
+        track("editor_language_service_failed", {
+            error: truncate(String(event.message)),
             clangd: true,
         });
         store.set(languageServiceFailedStore, true);
