@@ -248,6 +248,8 @@ export const editorTooltips = EditorView.theme(
 );
 
 const GAP = 4;
+// Below the list the docs scroll, so they only need room for a few lines.
+const MIN_BELOW = 80;
 
 // Completion docs beside the list, else below it, else hidden (CodeMirror's
 // default covers the list on phones). visibility, so it can still be measured.
@@ -273,8 +275,11 @@ export function positionCompletionInfo(
         };
     }
     const listWidth = list.right - list.left;
+    const free = space.bottom - list.bottom - GAP;
     const style = `top: ${list.bottom - list.top}px; left: 0; max-width: ${listWidth}px`;
-    if (space.bottom - list.bottom - GAP >= height)
-        return { style, class: "cm-completionInfo-below" };
-    return { style, class: "cm-completionInfo-hidden" };
+    if (free < MIN_BELOW) return { style, class: "cm-completionInfo-hidden" };
+    return {
+        style: `${style}; max-height: ${free}px; overflow-y: auto`,
+        class: "cm-completionInfo-below",
+    };
 }
