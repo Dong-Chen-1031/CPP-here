@@ -1,0 +1,102 @@
+---
+title: "In-Browser Clang and Privacy Mode: your code never has to leave your computer"
+description: "C++ Here can now compile C++ right in your browser with a WebAssembly build of Clang, no network needed. With the new Privacy Mode, your code, test cases, and output all stay on your computer."
+pubDate: "2026-12-03"
+---
+
+Until now, pressing Run in C++ Here sent your code to our server, which compiled it and sent the program back for your browser to run. But this has a few downsides: it doesn't work without a network, too many people using it at once can easily overload our server, and your code always has to pass through someone else's computer.
+
+Now there's another option: **In-Browser Clang**, a full Clang compiler that runs inside your browser. Together with the new **Privacy Mode**, every step, from writing to compiling to running, happens on your own computer.
+
+## What In-Browser Clang is
+
+In-Browser Clang is LLVM 21's Clang and the LLD linker, compiled to WebAssembly (we use [YoWASP](https://github.com/YoWASP/clang)'s build). To your browser it's just another program a web page loads, except this one happens to be a C++ compiler.
+
+When you press Run, this is what happens:
+
+1. The editor hands your code to a background thread (a Web Worker) running Clang.
+2. Clang compiles and links it into a WebAssembly program.
+3. That program runs in a separate Worker. It can only read standard input and write standard output and standard error; it can't touch your files or connect to the network.
+
+Throughout the whole process, your code is never sent to any server.
+
+## Getting started
+
+Open the settings in the [editor](/editor). Compiler has three modes:
+
+![Screenshot of the in-browser compilation settings in C++ Here](../../assets/blog/in-browser-clang-and-privacy-mode/en/settings.png)
+
+| Mode               | Where it compiles                                                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auto (recommended) | In the browser once In-Browser Clang is downloaded and the device has at least 4 cores and 4 GB of memory; otherwise on the server. If one can't be used, it switches to the other. |
+| In browser         | Always with In-Browser Clang.                                                                                                                                                       |
+| Server             | Always on our server.                                                                                                                                                               |
+
+The first time you use it, you need to download the compiler, which is about 26 MB. It's then kept in your browser's Cache Storage, so reloading the page or coming back tomorrow doesn't download it again. In Auto mode on a fast connection that isn't mobile data, the editor downloads it in the background, so it's ready when you need it.
+
+## Making it fast
+
+Getting Clang into the browser was the easy part. The hard part was making it fast enough that you don't notice. At first, a Hello World with just `#include <iostream>` took almost 1.5 seconds to compile, and 1.4 of those went into parsing the standard library's headers. Your own code took almost no time at all.
+
+So we did two things.
+
+### 1. Precompiled headers
+
+Headers compile to the same thing every time, so there's no need to parse them again and again. Clang can compile them once and save the result as a precompiled header (PCH):
+
+- Code that starts with `#include <bits/stdc++.h>` uses a PCH we prepare for each C++ standard. It's downloaded the first time you use that standard (about 12.8 MB for C++17).
+- For other code, In-Browser Clang makes a PCH of the `#include` lines your code starts with, right in your browser, and keeps it for the builds that follow.
+
+Code that starts with a `#define` or anything else gets no PCH, since that could change what a header means. We also checked that a program built with a PCH is identical, byte for byte, to one built without.
+
+### 2. Warming up
+
+Your browser's JavaScript engine runs Clang slowly at first and only optimizes it after a few runs, so the first compile in a page took about twice as long as the second.
+
+Now, once the page has loaded and while you're still reading the problem, the editor waits for the browser to be idle, loads Clang in the background, and compiles a small program. By the time you press Run, it's ready.
+
+### The results
+
+Compile times after a warm-up, in milliseconds, in Chromium on 4 cores with C++17:
+
+| Program                          | Before | Now |
+| -------------------------------- | ------ | --- |
+| Hello World, `<iostream>`        | 1467   | 101 |
+| Hello World, `<bits/stdc++.h>`   | 531    | 266 |
+| Shortest path (6 headers)        | 2072   | 918 |
+| Shortest path, `<bits/stdc++.h>` | 1044   | 818 |
+
+Most of what's left is `-O2` optimization, which the server has to do too. On a slower device, if a compile takes more than 7 seconds, the editor suggests switching to the server.
+
+## Offline, too
+
+Once In-Browser Clang has been downloaded, C++ Here works entirely offline. A service worker keeps the editor's page, scripts, and styles in your browser, so on a plane, in a classroom without Wi-Fi, or at a contest where the network drops, you can still open the editor, compile, and run.
+
+## Privacy Mode
+
+In-Browser Clang makes it possible for your code to stay on your computer. Privacy Mode guarantees it.
+
+Turn it on in the settings, and:
+
+- **Only static files are downloaded.** Apart from static files like the site itself and the compiler, C++ Here makes no other requests: no usage statistics, no analytics, no build counts.
+- **Everything happens on your computer.** Code is always compiled with In-Browser Clang, never sent to the server, and programs already run in your browser.
+- **Sharing is turned off.** Sharing means uploading your code, so in Privacy Mode you can't create share links or open ones others send you.
+- **It's locked with CSP.** These limits aren't just our code choosing not to send anything. A Content Security Policy tells the browser itself to block every other connection, so even a bug or a third-party script can't get data out.
+
+If you code on a school or work computer, work on problems that aren't public yet, or simply don't want your code to leave your machine, Privacy Mode is for you.
+
+## Current limitations
+
+There are still things In-Browser Clang can't do, mostly because of WebAssembly and WASI themselves:
+
+- No C++ exceptions (`try`, `throw`). For such code the editor offers to compile it on the server instead, in one click (not available in Privacy Mode).
+- No `setjmp`, `longjmp`, or signals.
+- `clock()` measures wall time, and `CLOCKS_PER_SEC` is 10⁹ rather than Linux's 10⁶.
+- The same limits as the server: an 8 MB stack, 512 MiB of memory, 32 MiB of output, and the time limit you pick in the settings.
+- It needs a recent browser; Safari must be version 16.4 or later.
+
+## Wrapping up
+
+With In-Browser Clang and Privacy Mode, C++ Here goes from an online compiler to a true in-browser compiler. You can write, compile, and run code in places with no network, and your code never leaves your computer. Open the [C++ Here editor](/editor/) now and give In-Browser Clang and Privacy Mode a try!
+
+C++ Here is also open source, so if you want to see how In-Browser Clang actually works, all the source code is on [GitHub](https://github.com/Dong-Chen-1031/CPP-here). If you have any questions or ideas, you're welcome to open an issue and let us know.
