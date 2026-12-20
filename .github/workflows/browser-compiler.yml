@@ -44,9 +44,15 @@ permissions:
 
 jobs:
     regression:
-        name: In-browser compiler regression
+        name: In-browser compiler regression (${{ matrix.part }})
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        # Side by side, about a minute each. On a toolchain cache miss every
+        # part builds it, which takes no longer than one doing so.
+        strategy:
+            fail-fast: false
+            matrix:
+                part: [cases, cases-includes-pch, warmup-and-flow]
         steps:
             - name: Checkout
               uses: actions/checkout@v4
@@ -92,10 +98,12 @@ jobs:
               run: bunx playwright install --with-deps chromium
 
             - name: PCH rule matches the builder
+              if: matrix.part == 'cases'
               working-directory: frontend
               run: node test/browser/pch-rule.mjs
 
             - name: Regression cases
+              if: matrix.part == 'cases'
               working-directory: frontend
               run: node test/browser/run.mjs
 
@@ -104,21 +112,25 @@ jobs:
             # start with bits/stdc++.h. Cases without such includes are left
             # out: they would repeat the step above.
             - name: Regression cases, includes precompiled
+              if: matrix.part == 'cases-includes-pch'
               working-directory: frontend
               run: INCLUDES_PCH=1 node test/browser/run.mjs
 
             # One round of the timings: they only need to show that a warm-up
             # helps, by a wide margin
             - name: Warm-up and PCHs of includes
+              if: matrix.part == 'warmup-and-flow'
               working-directory: frontend
               run: ROUNDS=1 node test/browser/warmup.mjs
 
             - name: Run flow integration
+              if: matrix.part == 'warmup-and-flow'
               working-directory: frontend
               run: node test/browser/integration.mjs
 
             # The compile worker loaded from a production bundle, with a PCH
             - name: Bundled smoke
+              if: matrix.part == 'warmup-and-flow'
               working-directory: frontend
               run: node test/browser/build.mjs && node test/browser/bundled.mjs
 
@@ -126,6 +138,6 @@ jobs:
               if: always()
               uses: actions/upload-artifact@v4
               with:
-                  name: browser-regression-results
+                  name: browser-regression-results-${{ matrix.part }}
                   path: frontend/test/browser/results
                   if-no-files-found: ignore

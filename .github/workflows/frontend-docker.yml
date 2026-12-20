@@ -57,6 +57,8 @@ jobs:
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v3
+              with:
+                  cleanup: false
 
             - name: Extract metadata
               id: meta
@@ -148,6 +150,8 @@ jobs:
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v3
+              with:
+                  cleanup: false
 
             - name: Create and push multi-platform manifest
               working-directory: /tmp/digests

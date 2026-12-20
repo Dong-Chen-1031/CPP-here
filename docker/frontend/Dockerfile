@@ -32,10 +32,17 @@ RUN apt-get update && apt-get install -y caddy && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 
 WORKDIR /app
-COPY . .
+# The two big layers come before the sources, so a commit only rebuilds the last one.
+COPY package.json bun.lock bunfig.toml ./
+COPY frontend/package.json frontend/
+COPY extensions/package.json extensions/
+# No --production: the build needs root devDependencies such as shx.
+# Without the extension workspace (cpp-here), whose puppeteer downloads Chrome.
+RUN bun install --filter '!cpp-here'
 # Same inputs as the stage above, so the build's `prepare-toolchain --if-enabled`
 # finds it up to date instead of spending ~3 minutes on every container start.
 COPY --from=toolchain /app/frontend/public/toolchain frontend/public/toolchain
+COPY . .
 
 # The site is built inside the image at container start, before any backend is
 # reachable, so the landing-page stats fetch is skipped by default.
@@ -45,8 +52,6 @@ ENV PUBLIC_SKIP_API_FETCH=true
 # Inside Docker, Node resolves that to ::1 first, the request lands on the wrong
 # address family and the build fails with "fetch failed ... ECONNREFUSED 127.0.0.1".
 ENV NODE_OPTIONS=--dns-result-order=ipv4first
-# No --production: the build needs root devDependencies such as shx.
-RUN bun install
 
 EXPOSE 4321
 

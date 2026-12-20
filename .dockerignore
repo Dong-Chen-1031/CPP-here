@@ -236,3 +236,6 @@ frontend/public/script
 frontend/test/browser/results
 # Built inside the image by docker/frontend/Dockerfile instead.
 frontend/public/toolchain
+# No image uses the extension; bun install only needs its workspace manifest.
+extensions/*
+!extensions/package.json

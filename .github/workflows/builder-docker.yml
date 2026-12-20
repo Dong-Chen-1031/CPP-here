@@ -74,6 +74,8 @@ jobs:
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v3
+              with:
+                  cleanup: false
 
             # Build into the local Docker daemon first so the regression test
             # runs against exactly this platform's image before anything is pushed
@@ -177,6 +179,8 @@ jobs:
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v3
+              with:
+                  cleanup: false
 
             # tree-<hash> is what the backend pins and part of its build cache
             # key (BuildRequest.hash()), so it must never point at a different

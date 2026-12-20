@@ -49,6 +49,8 @@ jobs:
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v3
+              with:
+                  cleanup: false
 
             - name: Extract metadata
               id: meta
@@ -131,6 +133,8 @@ jobs:
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v3
+              with:
+                  cleanup: false
 
             # builder-docker.yml pushes the builder image this backend pins only
             # after its regression tests pass, which takes longer than this

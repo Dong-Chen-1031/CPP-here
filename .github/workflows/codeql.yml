@@ -5,18 +5,40 @@ name: CodeQL
 # Turn default setup off (Settings > Code security > CodeQL analysis) before
 # merging, or this workflow's uploads are rejected.
 on:
+    # No path filter here: a PR's alerts are compared against main's analysis
     push:
         branches:
             - main
     pull_request:
         branches:
             - main
+        paths-ignore:
+            - "**/*.md"
+            - "**/*.png"
+            - "**/*.jpg"
+            - "**/*.webp"
+            - "**/*.ico"
+            - "**/*.lock"
+            - "**/LICENSE*"
+            - i18n/**
+            - screenshot/**
+            - dev_logs/**
+            - builder/test/**
+            - backend/load_test/**
+            - frontend/test/**
+            - .github/dependabot.yml
+            - crowdin.yml
+            - docker/**/docker-compose.yml
     schedule:
         - cron: "17 3 * * 1"
     workflow_dispatch:
 
 permissions:
     contents: read
+
+concurrency:
+    group: codeql-${{ github.event.pull_request.number || github.run_id }}
+    cancel-in-progress: true
 
 jobs:
     analyze:
