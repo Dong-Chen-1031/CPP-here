@@ -1,7 +1,3 @@
----
-// components/PostHog.astro
----
-
 <script>
     import type { PostHog } from "posthog-js";
     import {
@@ -11,15 +7,10 @@
     } from "astro:env/client";
     import { PRIVACY_MODE_LEFT_KEY, privacyMode } from "@/lib/privacy";
 
-    // The full bundle is ~218 KB, so it loads once the page has finished
-    // loading and the main thread is idle, keeping it off the LCP critical
-    // path. Until then window.posthog is a stub that queues capture() calls
-    // (the only method the app uses) and replays them after init.
-    // If the SDK fails to load, nothing will ever drain the queue, so the
-    // stub stops collecting instead of growing for the rest of the session.
-    // Privacy mode never loads it: the stub drops every event.
+    // Loaded when idle to keep it off the LCP path; until then a stub queues events.
+    const disabled = privacyMode || !import.meta.env.PROD;
     const queued: Parameters<PostHog["capture"]>[] = [];
-    let loadFailed = privacyMode;
+    let loadFailed = disabled;
     window.posthog = {
         capture: (...args: Parameters<PostHog["capture"]>) => {
             if (!loadFailed) queued.push(args);
@@ -38,9 +29,7 @@
             import("@/store/featureFlagStore"),
         ]);
 
-        // tracing_headers matches exact hostnames, not URLs. An empty
-        // PUBLIC_API_URL means the API is same-origin, which resolves to this
-        // page's hostname.
+        // tracing_headers takes hostnames; an empty PUBLIC_API_URL is same-origin.
         const apiHostname = new URL(PUBLIC_API_URL || "/", location.href)
             .hostname;
 
@@ -59,21 +48,19 @@
             },
         });
 
-        // Same class at runtime; the two bundles just ship separate,
-        // structurally incompatible type declarations.
+        // Same class; only the two bundles' type declarations differ.
         window.posthog = posthog as unknown as PostHog;
         for (const args of queued.splice(0)) posthog.capture(...args);
         reportPrivacyModeLeft();
 
-        // Called at once with the flags cached from the last visit, then
-        // again with fresh ones. A failed load keeps the stored values.
+        // A failed load keeps the stored values.
         posthog.onFeatureFlags((_flags, variants, context) => {
             if (!context?.errorsLoading)
                 getDefaultStore().set(featureFlagsStore, variants);
         });
     }
 
-    // Privacy mode sends nothing, so the page it reloads into reports its end.
+    // Privacy mode sends nothing, so the reloaded page reports its end.
     function reportPrivacyModeLeft() {
         try {
             if (!sessionStorage.getItem(PRIVACY_MODE_LEFT_KEY)) return;
@@ -88,8 +75,6 @@
         });
     }
 
-    // A stale chunk after a deploy, a network error or a blocker can reject
-    // the import, and init() can throw.
     function startPostHog() {
         loadPostHog().catch((err: unknown) => {
             console.warn("PostHog failed to load", err);
@@ -106,11 +91,8 @@
         }
     }
 
-    if (privacyMode) {
-        // Nothing to load.
-    } else if (document.readyState === "complete") {
-        whenIdle();
-    } else {
-        window.addEventListener("load", whenIdle, { once: true });
+    if (!disabled) {
+        if (document.readyState === "complete") whenIdle();
+        else window.addEventListener("load", whenIdle, { once: true });
     }
 </script>
