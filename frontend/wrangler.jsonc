@@ -3,7 +3,7 @@
     "name": "cpp-here",
     "compatibility_date": "2026-06-19",
     "compatibility_flags": ["nodejs_compat"],
-    "preview_urls": true,
+    "preview_urls": false,
     "routes": [
         {
             "pattern": "cpp.doong.me",
