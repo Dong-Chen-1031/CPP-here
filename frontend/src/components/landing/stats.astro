@@ -52,6 +52,15 @@ const stats: {
     desc: string;
 }[] = [
     {
+        icon: PlayIcon,
+        key: "total_run_count",
+        format: "count",
+        label: t?.programsRun,
+        desc:
+            t?.programsRunDescription ||
+            "Times a compiled program was run, counting each test case.",
+    },
+    {
         icon: ZapIcon,
         key: "total_count",
         format: "count",
@@ -77,15 +86,6 @@ const stats: {
         desc:
             t?.wasmCompiledDescription ||
             "Total size of source code submitted and compiled by users.",
-    },
-    {
-        icon: PlayIcon,
-        key: "total_run_count",
-        format: "count",
-        label: t?.programsRun,
-        desc:
-            t?.programsRunDescription ||
-            "Times a compiled program was run, counting each test case.",
     },
 ];
 ---
