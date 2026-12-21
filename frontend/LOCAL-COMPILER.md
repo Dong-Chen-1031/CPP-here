@@ -19,10 +19,11 @@ with Auto.
 | In browser | Always the browser; the first build downloads the compiler with a progress bar and offers to switch to Auto.                                                                                               |
 | Server     | Always `/api/build`.                                                                                                                                                                                       |
 
-In Auto mode on a capable device with a fast, unmetered connection (Network
-Information API; without it, devices without a coarse pointer), the compiler is
-downloaded in the background 10 seconds after the editor loads and after each
-server build. A failed verification or server build marks the server
+Unless the mode is Server, on a capable device with a fast, unmetered connection
+(Network Information API: no data saver, not cellular, effective type 4g;
+without it, devices without a coarse pointer), the compiler is downloaded in
+the background 3 seconds after the editor loads and after each server build,
+once clangd's own download is over. A failed verification or server build marks the server
 unavailable for the session, so Auto then builds in the browser.
 
 Whenever the next build would use the in-browser compiler (the mode, the
@@ -63,6 +64,39 @@ left to finish and its answer ignored; a download keeps going for later use.
 The output panel names the compiler under "Compiling" in every mode, with the
 download progress and a note when Auto fell back to the other one.
 
+The download's progress counts bytes against the sizes in `manifest.json`
+(`sizes`, written by `prepare-toolchain.mjs`), not `Content-Length`: Cloudflare
+compresses `bundle.js` and `manifest.json` in transit and sends no length for
+them, and without every length the bar counted finished files, so it jumped to
+77% at once (seven of the nine files are small) and moved twice more. A build of
+code that starts with `#include <bits/stdc++.h>` downloads its standard's PCH
+alongside the compiler, in the same bar, also when only the PCH is missing;
+before, the worker fetched it after the compiler, with nothing shown.
+`browserCompilerBytesStore` holds the bytes, published at most every 50 ms;
+`useDownloadProgress()` (`src/components/compilerDownload.tsx`) eases them
+with a critically damped spring for the bar and the percentage. A `.zst.bin`
+file whose length differs from the manifest's is not stored, and the manifest
+is read again from the network: its sizes may be an older build's.
+
+Everything the page downloads goes one way (`src/service/packages.ts`). A
+package names the files a feature needs, each next to a `manifest.json` with
+their sizes:
+
+| Package     | Files                                                         | Download |
+| ----------- | ------------------------------------------------------------- | -------- |
+| `sysroot`   | `llvm-resources.tar`, `stdcxx.h`                              | 2.1 MB   |
+| `compiler`  | `sysroot`, `bundle.js`, `llvm.core*.wasm`, `memory-helpers.o` | 17.4 MB  |
+| `clangd`    | `sysroot`, `clangd.wasm` (`public/clangd/<id>/`)              | 8.6 MB   |
+| `pch:<std>` | that standard's PCH of `bits/stdc++.h`                        | 6–15 MB  |
+
+`downloadPackages()` fetches what is missing with `downloadFile()`
+(`src/compiler/downloads.ts`) and counts it in a transfer
+(`createTransfer()`): the compiler and a build's PCH share one, clangd has its
+own. A file two packages share is downloaded once, also when both downloads
+run at the same time, so the compiler after clangd is 15.3 MB; if the download
+that fetches it fails, the other one fetches it. The workers read
+the files with `fetchToolchainFile()`, which downloads only on a miss.
+
 After a failure the user is pointed at the other compiler: a dialog to switch
 modes when a forced compiler cannot be used, and a "Try on server" action when
 the in-browser compiler rejects the code (the server is also Clang, through
@@ -88,9 +122,12 @@ user's code). Stopping a build sends `code_build_cancelled`.
 - `src/service/build.ts`: picks the compiler from the setting and the device,
   falls back, suggests switching. `buildNeedsVerificationStore` tells the UI
   whether the next build needs a Turnstile token.
+- `src/service/packages.ts`: the packages, their download and its progress.
 - `src/service/browserBuild.ts`: `browserBuild`, `downloadBrowserCompiler`,
-  `isBrowserCompilerDownloaded` and `browserCompilerProgressStore` (`-1` not
-  downloaded, `0`–`100` downloading, `101` downloaded).
+  `downloadForBrowserBuild` (the compiler and the build's PCH),
+  `isBrowserCompilerDownloaded`, `browserCompilerProgressStore` (`-1` not
+  downloaded, `0`–`100` downloading, `101` downloaded) and
+  `browserCompilerBytesStore` (the bytes of what is downloading now).
 - `src/service/serverBuild.ts`: `/api/build`.
 - `src/service/run.ts`: runs the built program.
 
@@ -98,13 +135,13 @@ user's code). Stopping a build sends `code_build_cancelled`.
 
 - **Compiler**: [`@yowasp/clang`](https://www.npmjs.com/package/@yowasp/clang)
   `21.1.4-3` (LLVM/Clang/LLD 21.1.4 built for WASI, target `wasm32-wasip1`).
-- `src/compiler/toolchainCache.ts` keeps the toolchain files in Cache Storage
-  (`cpp-here-toolchain:<id>`, other ids deleted on download), so it
-  survives reloads and "downloaded" can be checked offline. Insecure origins
-  have no Cache Storage and fetch from the network every time. PCHs are cached
-  there on first use, stored from a Blob: Chrome took seconds to commit a
+- `src/compiler/toolchainCache.ts` keeps the downloaded files in Cache Storage
+  (`cpp-here-downloads`; a download deletes the files of other toolchain and
+  clangd ids), so they survive reloads and "downloaded" can be checked
+  offline. Insecure origins have no Cache Storage and fetch from the network
+  every time. Files are stored from a Blob: Chrome took seconds to commit a
   stored clone of the streamed response, and a page closed before that lost
-  the PCH.
+  the file.
 - `src/compiler/compile.worker.ts` loads the toolchain once per worker, then
   runs `clang++` for each build. Every clang/wasm-ld run gets a fresh wasm
   instance; only the downloaded and compiled modules are kept.
@@ -202,7 +239,7 @@ The first build of a page (`node test/browser/warmup.mjs`, median of 5):
 
 ## Errors and completions as you type
 
-Once the compiler is downloaded, the editor checks the code as it is typed
+The editor checks the code as it is typed
 with clangd (see "clangd" below), in a worker of its own
 (`src/compiler/clangd.worker.ts`), so that it never holds up a build. The
 worker speaks the Language Server Protocol (JSON-RPC strings over
@@ -212,10 +249,11 @@ which the editor uses for diagnostics, completion, signature help, hover, go
 to definition (F12 or Ctrl/Cmd+click), references (Shift-F12) and rename (F2).
 
 It runs (`src/service/languageService.ts`) when the site was built with a
-`clangd.wasm`, the in-browser compiler is available, the PostHog flag
-`editor-language-service` is on (or flags were never reported, or privacy
-mode), the setting "Errors and Completions" is on, and the compiler is
-downloaded. The setting is on by default where the device passes Auto mode's
+`clangd.wasm` and the toolchain (`PUBLIC_LOCAL_COMPILER`), the browser has
+workers and WebAssembly, the PostHog flag `editor-language-service` is on (or
+flags were never reported, or privacy mode) and the setting "Errors and
+Completions" is on. It needs neither the compiler nor the compiler menu's
+flag. The setting is on by default where the device passes Auto mode's
 test (4+ cores, 4+ GB); a slower one can turn it on. Under it, the settings
 show what clangd is doing or waiting for. A worker that fails
 (`editor_language_service_failed`) starts again only from its retry button, or
@@ -267,12 +305,16 @@ off include-cleaner warnings and header insertion. `cppHere/setCompileOptions`
 exceptions) becomes a compile command for `/main.cpp`.
 
 `scripts/clangd.mjs` (part of `npm run toolchain` and the builds) copies it to
-`public/clangd/<id>/clangd.wasm.gz.bin`, 8.9 MiB, and defines `CLANGD_ID`;
+`public/clangd/<id>/clangd.wasm.zst.bin`, 6.2 MiB (8.9 as gzip), with a
+`manifest.json` of its size, and defines `CLANGD_ID`;
 without one, `CLANGD_ID` is empty and there is no language service. Privacy
-mode does not change it (it all runs on the device). It is downloaded once,
-into the toolchain's Cache Storage, after the compiler; with the browser's
-data saver on, it waits for the user's OK in the settings. A new `CLANGD_ID` deletes the
-old file. The setting "Errors and Completions" turns it off.
+mode does not change it (it all runs on the device). The page downloads the
+`clangd` package (8.6 MB, 6.5 MB once the compiler is there) as soon as the
+editor loads, on any connection, and then starts the worker; only with the
+browser's data saver on, or an effective connection type of 2g, it waits for
+the user's OK in the settings. The settings show the download's progress. A
+new `CLANGD_ID` deletes the old file. The setting "Errors and Completions"
+turns it off.
 
 Headless Chromium, 4 cores (`node test/browser/clangd.mjs [chromium|webkit]`):
 
@@ -344,23 +386,38 @@ worker and deletes its cache.
 `public/toolchain/<id>/`, ignored by Git. `dev`, `build` and `deploy` run it
 first while PUBLIC_LOCAL_COMPILER is on (the first time takes a few minutes):
 
-| File                                                                                                                 | Size                                          |
-| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `bundle.js` (YoWASP's loader)                                                                                        | 0.25 MB                                       |
-| `llvm.core*.wasm.gz.bin` (Clang/LLD)                                                                                 | 22.1 MB                                       |
-| `llvm-resources.tar.gz.bin` (sysroot, libc++)                                                                        | 4.3 MB                                        |
-| `<std>.pch.gz.bin`, downloaded only for its standard and only when the source starts with `#include <bits/stdc++.h>` | 7.5 (c++98) to 18.8 (c++23) MB; c++17 12.8 MB |
-| `stdcxx.h`, `memory-helpers.o`, `manifest.json`, licenses                                                            | small                                         |
+| File                                                                                                                    | Size                                                       |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `bundle.js` (YoWASP's loader)                                                                                           | 0.25 MB                                                    |
+| `llvm.core*.wasm.zst.bin` (Clang/LLD)                                                                                   | 15.1 MB (gzip: 21.9)                                       |
+| `llvm-resources.tar.zst.bin` (sysroot, libc++)                                                                          | 2.1 MB (gzip, not pruned: 4.3)                             |
+| `cxx<nn>.pch.zst.bin`, downloaded only for its standard and only when the source starts with `#include <bits/stdc++.h>` | 6.2 (c++98) to 15.1 (c++23) MB; c++17 10.3 MB (gzip: 12.2) |
+| `stdcxx.h`, `memory-helpers.o`, `manifest.json`, licenses                                                               | small                                                      |
 
-Large files are gzip bytes named `.gz.bin` and decompressed in the worker with
-`DecompressionStream`: Cloudflare static assets have a 25 MiB per-file cap.
+Large files are zstd bytes named `.zst.bin` (level 22, a 16 MB window, with a
+checksum; `scripts/zstd.mjs`) and decompressed in the worker by
+[`zstddec`](https://www.npmjs.com/package/zstddec), zstd's own decoder as
+60 KB of WebAssembly (`src/compiler/zstd.ts`): Cloudflare static assets have a
+25 MiB per-file cap, and no browser's `DecompressionStream` reads zstd or
+brotli yet. zstd made the compiler a third smaller than gzip -9 and
+decompresses its 73 MB in 75 ms, against 135 ms for the browser's gunzip; xz
+was 8% smaller still but took 800 ms on every load, and a decoder in plain
+JavaScript (`fzstd`) 450 ms or more. The decoder keeps a window's worth of
+memory for the worker's life, hence 16 MB (a 128 MB window saves 0.25 MB).
 Do not serve them with a `Content-Encoding` header. Cloudflare's default
 `max-age=0, must-revalidate` plus ETags means a returning visitor revalidates
 instead of downloading again.
 
-The script checks the installed `@yowasp/clang` version, builds a PCH per
-standard and compiles and runs a smoke test with each, and skips the work when
-its inputs are unchanged. It deletes toolchains of other ids under
+The script checks the installed `@yowasp/clang` version, prunes the sysroot,
+builds a PCH per standard and compiles and runs a smoke test with each, and
+skips the work when its inputs are unchanged. The sysroot loses what no build
+for `wasm32-wasip1` reads (`pruneSysroot`): other targets' intrinsics, OpenCL,
+HLSL, CUDA and OpenMP wrappers, sanitizer and profiling interfaces, libc++'s
+frozen C++03 headers (used only with `_LIBCPP_USE_FROZEN_CXX03_HEADERS`) and
+wasi-libc's symbol lists: 29.6 to 16.2 MB unpacked, which the worker and
+clangd also no longer unpack on every load. The PCHs and smoke tests are built
+from the pruned sysroot, so pruning a header `bits/stdc++.h` needs fails the
+script. It needs Node 22.15 or newer (zlib's zstd). It deletes toolchains of other ids under
 `public/toolchain/`. The PCHs build in parallel worker threads
 (`scripts/toolchain-worker.mjs`, at most `TOOLCHAIN_JOBS` at a time, by
 default one per core): about 1 minute on 4 cores, 2 minutes one at a time.
@@ -433,13 +490,13 @@ Not yet measured on phones, Safari or Firefox.
 
 ## Known gaps
 
-- First use downloads about 26 MB, plus the PCH; the in-memory build cache
-  (eight entries) does not survive a reload.
+- First use downloads about 17 MB, plus the PCH (10 MB for c++17); the
+  in-memory build cache (eight entries) does not survive a reload. What is
+  left is Clang's code itself (63 of its 73 MB are the code section, 15 MB
+  compressed); less would take a build of our own (see [Trust](#trust)).
 - Offline, a `-std` whose PCH was never used compiles without one (slower).
 - A PCH of the code's own includes exists after the first warm-up or build
   with those includes and that standard: a build before that, such as one
   right after an `#include` was added, takes as long as it used to. Up to
   three are stored, about 40 MB.
 - Compiler timeout is 180 seconds after the download.
-- Browsers without `DecompressionStream` (Safari before 16.4) get an error
-  asking them to update.

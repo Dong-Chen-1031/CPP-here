@@ -57,11 +57,11 @@ manifest=$(curl -fsS "$base/toolchain/$id/manifest.json") || fail "toolchain man
 jq -e --arg v "$id" '.version == $v' <<<"$manifest" >/dev/null ||
     fail "toolchain manifest is for another toolchain"
 
-# The worker decompresses .gz.bin itself; a Content-Encoding header would make
+# The worker decompresses .zst.bin itself; a Content-Encoding header would make
 # the browser decompress first and the worker fail (see frontend/LOCAL-COMPILER.md).
 # Ask the way browsers do: a server only compresses when the request allows it.
 headers=$(curl -fsSI -H 'Accept-Encoding: gzip, deflate, br, zstd' \
-    "$base/toolchain/$id/llvm.core.wasm.gz.bin") ||
+    "$base/toolchain/$id/llvm.core.wasm.zst.bin") ||
     fail "toolchain wasm not served"
 ! grep -qi '^content-encoding' <<<"$headers" || fail "toolchain wasm served with Content-Encoding"
 

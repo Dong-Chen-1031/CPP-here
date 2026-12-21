@@ -2,10 +2,16 @@
 // After `npm run toolchain` with a clangd.wasm (see LOCAL-COMPILER.md).
 import { createServer } from "vite";
 import * as playwright from "playwright";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { toolchainId } from "../../scripts/toolchain-id.mjs";
-import { clangdId } from "../../scripts/clangd.mjs";
+import {
+    readToolchainInputs,
+    toolchainId,
+} from "../../scripts/toolchain-id.mjs";
+import { clangdId, readClangd } from "../../scripts/clangd.mjs";
+import { COMPRESSED_SUFFIX } from "../../scripts/zstd.mjs";
 import { locales } from "../../scripts/locales.mjs";
 import { testEnv } from "./test-env.mjs";
 const root = path.resolve(
@@ -17,7 +23,7 @@ const server = await createServer({
     // The worker's imports too: a dependency found late reloads the page.
     optimizeDeps: {
         entries: ["test/browser/clangd.html"],
-        include: ["@bjorn3/browser_wasi_shim"],
+        include: ["@bjorn3/browser_wasi_shim", "zstddec/stream"],
     },
     root,
     plugins: [toolchainId(), clangdId(), locales(), testEnv()],
@@ -42,6 +48,19 @@ try {
     await page.waitForFunction(() => !!window.clangd);
     const result = await page.evaluate(() => window.clangd());
     console.log(JSON.stringify(result, null, 2));
+    // No compiler files.
+    const size = async (...file) =>
+        (await fs.stat(path.join(root, "public", ...file))).size;
+    const toolchain = (await readToolchainInputs()).id;
+    const clangd = "clangd.wasm" + COMPRESSED_SUFFIX;
+    const sysroot = "llvm-resources.tar" + COMPRESSED_SUFFIX;
+    assert.deepEqual(result.download, {
+        total:
+            (await size("clangd", (await readClangd()).id, clangd)) +
+            (await size("toolchain", toolchain, sysroot)) +
+            (await size("toolchain", toolchain, "stdcxx.h")),
+        stored: [clangd, sysroot, "manifest.json", "manifest.json", "stdcxx.h"],
+    });
     const messages = result.diagnostics.map((d) => d.message).join("\n");
     if (
         !result.hoverProvider ||

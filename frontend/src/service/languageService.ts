@@ -1,5 +1,6 @@
+import { PUBLIC_LOCAL_COMPILER } from "astro:env/client";
 import { useEffect, useState } from "react";
-import { atom, getDefaultStore, useAtomValue, type Getter } from "jotai";
+import { atom, getDefaultStore, useAtomValue } from "jotai";
 import {
     LSPClient,
     LSPPlugin,
@@ -17,29 +18,26 @@ import type { CompletionContext } from "@codemirror/autocomplete";
 import type { Extension } from "@codemirror/state";
 import DOMPurify from "dompurify";
 import { CLANGD_ID } from "@/compiler/config";
-import {
-    deleteOldClangd,
-    isToolchainFileCached,
-} from "@/compiler/toolchainCache";
+import { openToolchainCache } from "@/compiler/toolchainCache";
 import { definitionLink } from "@/lib/definitionLink";
 import { privacyMode } from "@/lib/privacy";
 import { track, truncate } from "@/lib/productEvents";
 import { cppVersionStore } from "@/store/atom";
 import { languageFeaturesStore } from "@/store/configStore";
 import { featureFlagsStore } from "@/store/featureFlagStore";
+import { deviceCanCompile, exceptionsAvailableStore } from "./build";
+import { browserCompilerSupported } from "./browserBuild";
 import {
-    browserCompilerAvailable,
-    deviceCanCompile,
-    exceptionsAvailableStore,
-} from "./build";
-import {
-    DOWNLOADED,
-    browserCompilerProgressStore,
+    CLANGD_FILE,
+    clangdBase,
+    createTransfer,
+    downloadPackages,
+    packagesDownloaded,
     toolchainBase,
-} from "./browserBuild";
+} from "./packages";
 
-// clangd in the editor (compiler/clangd.worker.ts). It uses the in-browser
-// compiler's headers, so it runs only once the compiler is downloaded.
+// clangd in the editor (compiler/clangd.worker.ts).
+// It downloads without the compiler.
 
 /** PostHog flag; on (true or "on") shows the feature. */
 export const LANGUAGE_SERVICE_FLAG = "editor-language-service";
@@ -58,10 +56,12 @@ const languageServiceFlagStore = atom((get) => {
     return value === true || value === "on";
 });
 
+/** Needs the toolchain's headers, not the compiler. */
 export const languageServiceAvailableStore = atom(
     (get) =>
         !!CLANGD_ID &&
-        browserCompilerAvailable(get as Getter) &&
+        PUBLIC_LOCAL_COMPILER &&
+        browserCompilerSupported() &&
         get(languageServiceFlagStore),
 );
 
@@ -72,25 +72,23 @@ export const languageFeaturesOnStore = atom(
 
 const languageServiceFailedStore = atom(false);
 
-/** The user agreed to download clangd.wasm with data saver on. */
-const saveDataDownloadStore = atom(false);
+/** The user allowed the download. */
+const downloadAllowedStore = atom(false);
 
 type Phase =
     | { state: "starting" }
-    | { state: "saveData" }
-    | { state: "downloading"; loaded: number; total: number }
+    | { state: "waiting" }
+    | { state: "downloading" }
     | { state: "ready" };
 
 const phaseStore = atom<Phase>({ state: "starting" });
 
 /** What the switch has led to, for the settings to show. */
 export type LanguageServiceStatus =
-    Phase | { state: "off" } | { state: "needsCompiler" } | { state: "failed" };
+    Phase | { state: "off" } | { state: "failed" };
 
 export const languageServiceStatusStore = atom<LanguageServiceStatus>((get) => {
     if (!get(languageFeaturesOnStore)) return { state: "off" };
-    if (get(browserCompilerProgressStore) !== DOWNLOADED)
-        return { state: "needsCompiler" };
     if (get(languageServiceFailedStore)) return { state: "failed" };
     return get(phaseStore);
 });
@@ -99,7 +97,6 @@ export const languageServiceActiveStore = atom(
     (get) =>
         get(languageServiceAvailableStore) &&
         get(languageFeaturesOnStore) &&
-        get(browserCompilerProgressStore) === DOWNLOADED &&
         !get(languageServiceFailedStore),
 );
 
@@ -108,26 +105,48 @@ export function retryLanguageService() {
 }
 
 export function downloadLanguageServiceAnyway() {
-    store.set(saveDataDownloadStore, true);
+    store.set(downloadAllowedStore, true);
 }
 
-function clangdUrl() {
-    return new URL(
-        import.meta.env.BASE_URL + `clangd/${CLANGD_ID}/clangd.wasm.gz.bin`,
-        location.origin,
-    ).href;
-}
+const transfer = createTransfer();
+/** Bytes of clangd's download. */
+export const languageServiceBytesStore = transfer.bytesStore;
 
-/** With data saver on, clangd.wasm (9 MB more) waits for the user's OK. */
-async function waitsForSaveData(url: string): Promise<boolean> {
+/** About 9 MB: not on data saver or 2g. */
+function downloadsOnItsOwn() {
     const { connection } = navigator as Navigator & {
-        connection?: { saveData?: boolean };
+        connection?: { saveData?: boolean; effectiveType?: string };
     };
     return (
-        !!connection?.saveData &&
-        !store.get(saveDataDownloadStore) &&
-        !(await isToolchainFileCached(url))
+        !connection?.saveData &&
+        !["slow-2g", "2g"].includes(connection?.effectiveType ?? "")
     );
+}
+
+let download: Promise<void> | undefined;
+
+/** False while the user's OK is due. */
+async function downloaded(): Promise<boolean> {
+    // No Cache Storage: the worker fetches.
+    if (!(await openToolchainCache()) || (await packagesDownloaded(["clangd"])))
+        return true;
+    if (!download && !downloadsOnItsOwn() && !store.get(downloadAllowedStore))
+        return false;
+    store.set(phaseStore, { state: "downloading" });
+    download ??= downloadPackages(["clangd"], transfer).finally(() => {
+        download = undefined;
+    });
+    await download;
+    return true;
+}
+
+function failed(error: unknown) {
+    console.warn("Editor language service failed:", error);
+    track("editor_language_service_failed", {
+        error: truncate(String(error)),
+        clangd: true,
+    });
+    store.set(languageServiceFailedStore, true);
 }
 
 /** As the next build would compile it. */
@@ -137,7 +156,7 @@ const compileOptions = () => ({
 });
 
 /** Connects only once clangd has loaded, so loading can't time out requests. */
-function start(clangd: string, onReady: (client: LSPClient) => void) {
+function start(onReady: (client: LSPClient) => void) {
     const worker = new Worker(
         new URL("../compiler/clangd.worker.ts", import.meta.url),
         { type: "module" },
@@ -149,18 +168,7 @@ function start(clangd: string, onReady: (client: LSPClient) => void) {
             for (const handler of handlers) handler(data);
             return;
         }
-        const message = JSON.parse(data);
-        if (message.method === "cppHere/progress") {
-            const { loaded, total } = message.params;
-            store.set(
-                phaseStore,
-                total > 0 && loaded >= total
-                    ? { state: "starting" }
-                    : { state: "downloading", loaded, total },
-            );
-            return;
-        }
-        if (message.method !== "cppHere/loaded") return;
+        if (JSON.parse(data).method !== "cppHere/loaded") return;
         store.set(phaseStore, { state: "ready" });
         client = new LSPClient({
             rootUri: "file:///",
@@ -172,14 +180,7 @@ function start(clangd: string, onReady: (client: LSPClient) => void) {
         }).connect(transport);
         onReady(client);
     });
-    worker.addEventListener("error", (event) => {
-        console.warn("Editor language service failed:", event.message);
-        track("editor_language_service_failed", {
-            error: truncate(String(event.message)),
-            clangd: true,
-        });
-        store.set(languageServiceFailedStore, true);
-    });
+    worker.addEventListener("error", (event) => failed(event.message));
     const transport: Transport = {
         send: (message) => worker.postMessage(message),
         subscribe: (handler) => handlers.add(handler),
@@ -189,7 +190,10 @@ function start(clangd: string, onReady: (client: LSPClient) => void) {
         JSON.stringify({
             jsonrpc: "2.0",
             method: "cppHere/load",
-            params: { base: toolchainBase(), clangd },
+            params: {
+                base: toolchainBase(),
+                clangd: clangdBase() + CLANGD_FILE,
+            },
         }),
     );
     return () => {
@@ -203,52 +207,56 @@ const NONE: Extension = [];
 /** The editor extension, empty while inactive; starts and stops the worker. */
 export function useLanguageService(): Extension {
     const active = useAtomValue(languageServiceActiveStore);
-    const saveDataDownload = useAtomValue(saveDataDownloadStore);
+    const downloadAllowed = useAtomValue(downloadAllowedStore);
     const [extension, setExtension] = useState(NONE);
     useEffect(() => {
         if (!active) return;
         let stop = () => {};
         let unsubscribe = () => {};
         let stopped = false;
-        const clangd = clangdUrl();
-        deleteOldClangd(clangd).catch(() => {});
         store.set(phaseStore, { state: "starting" });
-        waitsForSaveData(clangd).then((waits) => {
-            if (stopped) return;
-            if (waits) {
-                store.set(phaseStore, { state: "saveData" });
-                return;
-            }
-            stop = start(clangd, (client) => {
-                setExtension([
-                    client.plugin(FILE_URI, "cpp"),
-                    hoverTooltips(),
-                    definitionLink,
-                    keymap.of([
-                        ...jumpToDefinitionKeymap,
-                        ...findReferencesKeymap,
-                        ...renameKeymap,
-                    ]),
-                ]);
-                // As the client was just initialized with.
-                let sent = compileOptions();
-                const update = () => {
-                    const options = compileOptions();
-                    if (
-                        options.std === sent.std &&
-                        options.exceptions === sent.exceptions
-                    )
-                        return;
-                    sent = options;
-                    client.notification("cppHere/setCompileOptions", options);
-                };
-                const subscriptions = [
-                    store.sub(cppVersionStore, update),
-                    store.sub(exceptionsAvailableStore, update),
-                ];
-                unsubscribe = () => subscriptions.forEach((stop) => stop());
-            });
-        });
+        downloaded()
+            .then((ready) => {
+                if (stopped) return;
+                if (!ready) {
+                    store.set(phaseStore, { state: "waiting" });
+                    return;
+                }
+                store.set(phaseStore, { state: "starting" });
+                stop = start((client) => {
+                    setExtension([
+                        client.plugin(FILE_URI, "cpp"),
+                        hoverTooltips(),
+                        definitionLink,
+                        keymap.of([
+                            ...jumpToDefinitionKeymap,
+                            ...findReferencesKeymap,
+                            ...renameKeymap,
+                        ]),
+                    ]);
+                    // As the client was just initialized with.
+                    let sent = compileOptions();
+                    const update = () => {
+                        const options = compileOptions();
+                        if (
+                            options.std === sent.std &&
+                            options.exceptions === sent.exceptions
+                        )
+                            return;
+                        sent = options;
+                        client.notification(
+                            "cppHere/setCompileOptions",
+                            options,
+                        );
+                    };
+                    const subscriptions = [
+                        store.sub(cppVersionStore, update),
+                        store.sub(exceptionsAvailableStore, update),
+                    ];
+                    unsubscribe = () => subscriptions.forEach((stop) => stop());
+                });
+            })
+            .catch((error) => stopped || failed(error));
         return () => {
             stopped = true;
             unsubscribe();
@@ -256,7 +264,7 @@ export function useLanguageService(): Extension {
             stop();
             store.set(phaseStore, { state: "starting" });
         };
-    }, [active, saveDataDownload]);
+    }, [active, downloadAllowed]);
     return extension;
 }
 

@@ -51,6 +51,7 @@
             "browser": "Compiling in your browser",
             "server": "Compiling on the server",
             "downloading": "Downloading the in-browser compiler: {{progress}}%",
+            "downloadSize": "{{loaded}} / {{total}} MB",
             "verifying": "Verifying before compiling on the server",
             "fallbackToBrowser": "The server could not be used, so your browser compiles the code instead.",
             "fallbackToServer": "The in-browser compiler could not be used, so the server compiles the code instead."
@@ -202,21 +203,17 @@
             "server": "Always compiles on our servers."
         },
         "compilerDownload": {
-            "notDownloaded": "The first use downloads about 26 MB.",
+            "notDownloaded": "The first use downloads about 17 MB.",
             "downloading": "Downloading: {{progress}}%.",
             "downloaded": "Downloaded."
         },
         "languageFeatures": "Errors and Completions",
-        "languageFeaturesDesc": "Checks your code and suggests completions as you type, with clangd on this device (a further 9 MB download after the in-browser compiler).",
+        "languageFeaturesDesc": "Checks your code and suggests completions as you type, with clangd on this device (a download of about 9 MB).",
         "languageFeaturesStatus": {
             "slowDevice": "Off by default on this device (fewer than 4 cores or 4 GB of memory). You can still turn it on.",
-            "needsCompiler": "Needs the in-browser compiler (about 26 MB).",
-            "downloadCompiler": "Download now",
-            "compilerDownloading": "Downloading the in-browser compiler: {{progress}}%. Starts when it is done.",
-            "saveData": "Data saver is on, so clangd (about 9 MB) is not downloaded automatically.",
+            "waiting": "On a slow or data-saving connection, clangd (about 9 MB) is not downloaded automatically.",
             "download": "Download now",
-            "downloading": "Downloading clangd: {{progress}}%.",
-            "downloadingSize": "Downloading clangd: {{size}} MB.",
+            "downloading": "Downloading clangd: {{progress}}% ({{loaded}} / {{total}} MB).",
             "starting": "Starting clangd…",
             "ready": "Running.",
             "failed": "clangd failed to load.",
@@ -281,7 +278,7 @@
         "offline": "You are offline, so the server cannot compile your code. Download the in-browser compiler while online to compile without a connection.",
         "timedOut": "In-browser compilation timed out after 180 seconds.",
         "downloadingTitle": "Downloading the in-browser compiler",
-        "downloadingDescription": "The first download is about 26 MB. In Auto mode your code compiles on the server meanwhile, and the compiler downloads in the background.",
+        "downloadingDescription": "The first download is about 17 MB. In Auto mode your code compiles on the server meanwhile, and the compiler downloads in the background.",
         "switchToAuto": "Switch to Auto",
         "clangFailedTitle": "Could not compile in your browser",
         "clangFailedDescription": "The in-browser compiler does not support C++ exceptions (try, catch, throw), which the server compiles. If this code should compile, try the server.",
@@ -316,7 +313,7 @@
         "detail": "With privacy mode on, this site makes no requests besides downloading its own files (the page, its scripts and the in-browser compiler).",
         "details": {
             "telemetry": "No usage analytics are sent.",
-            "compiler": "Code always compiles in your browser, never on our servers. The first build downloads the compiler (about 26 MB).",
+            "compiler": "Code always compiles in your browser, never on our servers. The first build downloads the compiler (about 17 MB).",
             "share": "Sharing code and opening shared links are turned off.",
             "stats": "Your builds and runs are not added to the totals on the home page.",
             "csp": "A Content Security Policy blocks every other request the page might make."

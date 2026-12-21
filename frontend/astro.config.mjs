@@ -83,7 +83,7 @@ export default defineConfig({
         plugins: [tailwindcss(), toolchainId(), clangdId(), locales()],
         worker: { format: "es" },
         optimizeDeps: {
-            include: ["react-dom/client"],
+            include: ["react-dom/client", "zstddec/stream"],
             exclude: ["@wasm-fmt/clang-format"],
         },
         ssr: {

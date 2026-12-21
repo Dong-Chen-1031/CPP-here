@@ -1,6 +1,6 @@
 // Generates the static assets of the in-browser compiler (see LOCAL-COMPILER.md)
 // into public/toolchain/<id>/ (see toolchain-id.mjs):
-//   - YoWASP Clang's bundle.js, and its wasm modules and sysroot as .gz.bin
+//   - YoWASP Clang's bundle.js, and its wasm modules and sysroot as .zst.bin
 //   - stdcxx.h (the project's bits/stdc++.h), memory-helpers.o, one PCH per -std
 //   - manifest.json, license notices
 //
@@ -8,22 +8,20 @@
 //
 // --if-enabled does nothing when PUBLIC_LOCAL_COMPILER (environment or .env) is
 // set to anything but "true", so the build stays fast while the feature is off.
-import zlib from "node:zlib";
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import os from "node:os";
-import { promisify } from "node:util";
 import { Worker } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
 import { readToolchainInputs } from "./toolchain-id.mjs";
+import { COMPRESSED_SUFFIX, zstd } from "./zstd.mjs";
 
 const frontend = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     "..",
 );
 const argv = process.argv.slice(2);
-const gzip = promisify(zlib.gzip);
 
 if (argv.includes("--if-enabled")) {
     try {
@@ -47,6 +45,7 @@ if (yowaspPackage.version !== config.yowasp)
         `@yowasp/clang ${yowaspPackage.version} installed, toolchain.json expects ${config.yowasp}`,
     );
 
+const SYSROOT = "llvm-resources.tar";
 const toolchains = path.join(frontend, "public/toolchain");
 const out = path.join(toolchains, id);
 // Older toolchains would only add to the deployed assets.
@@ -91,7 +90,7 @@ console.log(
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(out, { recursive: true });
 
-// The worker serves these URLs from .gz.bin files (see compile.worker.ts), so
+// The worker serves these URLs from .zst.bin files (see compile.worker.ts), so
 // fail here rather than in the browser if the bundle loads anything else.
 const bundle = patchWriteStream(
     await fs.readFile(path.join(gen, "bundle.js"), "utf8"),
@@ -104,85 +103,109 @@ for (const name of new Set([...referenced, ...config.assets]))
         throw Error(`bundle.js and toolchain.json disagree about ${name}`);
 await fs.writeFile(path.join(out, "bundle.js"), bundle);
 
-// Each Clang job runs in a worker thread (toolchain-worker.mjs) with its own
-// Clang, so the PCHs build in parallel. One after another they took about 6
-// minutes on Cloudflare's builders (c++20 and c++23 1.5 minutes each); on 4
-// cores they now take as long as c++23 alone, plus some. TOOLCHAIN_JOBS caps
-// the number of threads, and so does memory: all four together peaked at
-// 1.8 GB.
-const jobs = Math.max(
-    1,
-    Math.min(
-        Number(process.env.TOOLCHAIN_JOBS) || os.availableParallelism(),
-        Math.floor(os.totalmem() / 2 ** 30),
-    ),
-);
-const shared = {
-    bundle: path.join(gen, "bundle.js"),
-    config,
-    header,
-};
-function runWorker(data) {
-    return new Promise((resolve, reject) => {
-        const worker = new Worker(
-            new URL("./toolchain-worker.mjs", import.meta.url),
-            { workerData: { ...shared, ...data } },
-        );
-        let result;
-        worker.on("message", (message) => {
-            if (message.log) log(...message.log);
-            else result = message.result;
+// Clang runs from the pruned sysroot, so pruning too much fails here.
+const stage = await fs.mkdtemp(path.join(os.tmpdir(), "cpp-here-toolchain-"));
+try {
+    await fs.writeFile(path.join(stage, "bundle.js"), bundle);
+    const assets = await Promise.all(
+        config.assets.map(async (name) => {
+            let bytes = await fs.readFile(path.join(gen, name));
+            if (name === SYSROOT) {
+                const pruned = pruneSysroot(bytes);
+                log(
+                    `Pruned ${name}: ${bytes.length} to ${pruned.length} bytes`,
+                );
+                bytes = pruned;
+            }
+            await fs.writeFile(path.join(stage, name), bytes);
+            return { name, bytes };
+        }),
+    );
+
+    // Each Clang job runs in a worker thread (toolchain-worker.mjs) with its
+    // own Clang, so the PCHs build in parallel. One after another they took
+    // about 6 minutes on Cloudflare's builders (c++20 and c++23 1.5 minutes
+    // each); on 4 cores they now take as long as c++23 alone, plus some.
+    // TOOLCHAIN_JOBS caps the number of threads, and so does memory: all four
+    // together peaked at 1.8 GB.
+    const jobs = Math.max(
+        1,
+        Math.min(
+            Number(process.env.TOOLCHAIN_JOBS) || os.availableParallelism(),
+            Math.floor(os.totalmem() / 2 ** 30),
+        ),
+    );
+    const shared = {
+        bundle: path.join(stage, "bundle.js"),
+        config,
+        header,
+    };
+    const runWorker = (data) =>
+        new Promise((resolve, reject) => {
+            const worker = new Worker(
+                new URL("./toolchain-worker.mjs", import.meta.url),
+                { workerData: { ...shared, ...data } },
+            );
+            let result;
+            worker.on("message", (message) => {
+                if (message.log) log(...message.log);
+                else result = message.result;
+            });
+            worker.on("error", reject);
+            worker.on("exit", (code) =>
+                code === 0
+                    ? resolve(result)
+                    : reject(Error(`toolchain worker exited with ${code}`)),
+            );
         });
-        worker.on("error", reject);
-        worker.on("exit", (code) =>
-            code === 0
-                ? resolve(result)
-                : reject(Error(`toolchain worker exited with ${code}`)),
-        );
-    });
+
+    log("Compiling memory-helpers.o");
+    const helperJob = runWorker({ job: "helper", helperSource });
+
+    // Cloudflare static assets have a 25 MiB per-file cap. Publish zstd bytes
+    // as .zst.bin and decompress explicitly, independent of HTTP encodings.
+    // zlib's async API compresses on libuv's thread pool, alongside Clang.
+    await Promise.all(
+        assets.map(async ({ name, bytes }) => {
+            const compressed = await zstd(bytes);
+            if (compressed.length > 25 * 1024 * 1024)
+                throw Error(name + " exceeds the static asset cap after zstd");
+            await fs.writeFile(
+                path.join(out, name + COMPRESSED_SUFFIX),
+                compressed,
+            );
+        }),
+    );
+    log("Compressed", config.assets.join(", "));
+
+    await fs.writeFile(path.join(out, "stdcxx.h"), header);
+    const helper = await helperJob;
+    await fs.writeFile(path.join(out, "memory-helpers.o"), helper);
+
+    // Newer standards take longest (c++23 about 15 times c++98), so start
+    // them first: the short ones then fill the threads while the long ones
+    // finish.
+    log(`Building ${standards.length} PCHs, ${jobs} at a time`);
+    const queue = standards
+        .map((std, i) => ({
+            std,
+            step: `[${i + 1}/${standards.length}] ${std}:`,
+        }))
+        .reverse();
+    await Promise.all(
+        Array.from({ length: Math.min(jobs, queue.length) }, async () => {
+            for (let task; (task = queue.shift());)
+                await runWorker({ job: "pch", helper, out, ...task });
+        }),
+    );
+} finally {
+    await fs.rm(stage, { recursive: true, force: true });
 }
-
-log("Compiling memory-helpers.o");
-const helperJob = runWorker({ job: "helper", helperSource });
-
-// Cloudflare static assets have a 25 MiB per-file cap. Publish gzip bytes as
-// .gz.bin and decompress explicitly, independent of HTTP encodings. zlib's
-// async API compresses on libuv's thread pool, alongside the Clang thread.
-await Promise.all(
-    config.assets.map(async (name) => {
-        const compressed = await gzip(await fs.readFile(path.join(gen, name)), {
-            level: 9,
-        });
-        if (compressed.length > 25 * 1024 * 1024)
-            throw Error(name + " exceeds the static asset cap after gzip");
-        await fs.writeFile(path.join(out, name + ".gz.bin"), compressed);
-    }),
-);
-log("Compressed", config.assets.join(", "));
-
-await fs.writeFile(path.join(out, "stdcxx.h"), header);
-const helper = await helperJob;
-await fs.writeFile(path.join(out, "memory-helpers.o"), helper);
-
-// Newer standards take longest (c++23 about 15 times c++98), so start them
-// first: the short ones then fill the threads while the long ones finish.
-log(`Building ${standards.length} PCHs, ${jobs} at a time`);
-const queue = standards
-    .map((std, i) => ({
-        std,
-        step: `[${i + 1}/${standards.length}] ${std}:`,
-    }))
-    .reverse();
-await Promise.all(
-    Array.from({ length: Math.min(jobs, queue.length) }, async () => {
-        for (let task; (task = queue.shift());)
-            await runWorker({ job: "pch", helper, out, ...task });
-    }),
-);
 
 const wasiShim = path.dirname(
     fileURLToPath(import.meta.resolve("@bjorn3/browser_wasi_shim")),
 );
+const zstddec = path.dirname(fileURLToPath(import.meta.resolve("zstddec")));
 for (const [name, from] of [
     [
         "LLVM-LICENSE.txt",
@@ -197,6 +220,7 @@ for (const [name, from] of [
         "browser_wasi_shim-LICENSE-APACHE",
         path.join(wasiShim, "../LICENSE-APACHE"),
     ],
+    ["zstddec-LICENSE", path.join(zstddec, "../LICENSE")],
 ])
     await fs.copyFile(from, path.join(out, name));
 await fs.writeFile(
@@ -207,9 +231,15 @@ Source: https://codeberg.org/YoWASP/clang (formerly https://github.com/YoWASP/cl
 
 LLVM, Clang, LLD, libc++, libc++abi and compiler-rt: Apache License v2.0 with
 LLVM Exceptions, see LLVM-LICENSE.txt. wasi-libc: see wasi-libc-LICENSE.txt.
+llvm-resources.tar leaves out the headers and libraries that builds for
+wasm32-wasip1 do not use; bundle.js is patched (see prepare-toolchain.mjs).
 `,
 );
 
+// For download progress: compressed responses carry no Content-Length.
+const sizes = {};
+for (const name of (await fs.readdir(out)).sort())
+    sizes[name] = (await fs.stat(path.join(out, name))).size;
 await fs.writeFile(
     manifestPath,
     JSON.stringify(
@@ -221,12 +251,46 @@ await fs.writeFile(
                 .update(header)
                 .digest("hex"),
             pch: standards,
+            sizes,
         },
         null,
         2,
     ),
 );
 log("Prepared:", out);
+
+// Drops what wasm32-wasip1 builds never read: about half of the archive.
+function pruneSysroot(tar) {
+    const dropped = [
+        /^include\/[^/]*intrin[^/]*\.h$/,
+        /^include\/(__clang_(cuda|hip|spirv)_|arm_|arm64intr|armintr|altivec|andes_vector|hexagon_|hvx_hexagon_|riscv_|sifive_vector|opencl-c|hlsl|msa|mm3dnow|mm_malloc|cpuid|cet|vadefs|yvals_core)[^/]*\.h$/,
+        /^include\/(cuda_wrappers|openmp_wrappers|ppc_wrappers|zos_wrappers|llvm_libc_wrappers|llvm_offload_wrappers|hlsl|sanitizer|profile|orc|fuzzer|xray)(\/|$)/,
+        /^include\/c\+\+\/v1\/__cxx03(\/|$)/,
+        /^lib\/wasm32-unknown-wasip1\/libclang_rt\.profile\.a$/,
+        /^share\/wasm32-wasip1(\/|$)/,
+    ];
+    const field = (from, to) => {
+        const bytes = tar.subarray(from, to);
+        const end = bytes.indexOf(0);
+        return bytes.toString("utf8", 0, end < 0 ? bytes.length : end);
+    };
+    const kept = [];
+    for (let offset = 0; offset + 512 <= tar.length && tar[offset];) {
+        const type = String.fromCharCode(tar[offset + 156]);
+        if (type !== "0" && type !== "5")
+            throw Error(`${SYSROOT}: unexpected tar entry type ${type}`);
+        const prefix = field(offset + 345, offset + 500);
+        const name = (prefix && prefix + "/") + field(offset, offset + 100);
+        const size = parseInt(field(offset + 124, offset + 136), 8) || 0;
+        const end = offset + 512 + Math.ceil(size / 512) * 512;
+        const file = name.replace(/\/$/, "");
+        if (!dropped.some((pattern) => pattern.test(file)))
+            kept.push(tar.subarray(offset, end));
+        offset = end;
+    }
+    kept.push(Buffer.alloc(1024));
+    return Buffer.concat(kept);
+}
 
 // YoWASP's virtual filesystem copies the whole file on every write, so writing
 // an n-byte file costs O(n²): an object file with `int a[8000000];` (32 MB of

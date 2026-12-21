@@ -68,7 +68,7 @@ clangd itself has a `-sync` mode that handles each request synchronously. Buildi
 
 This way, the page needs no threads, no `SharedArrayBuffer`, and no cross-origin isolation, and the rest of the site is completely unaffected.
 
-In addition, In-Browser Clangd and the in-browser compiler use the same LLVM source code, and directly share the standard library headers and compile flags the compiler has already downloaded. So the errors clangd flags are the errors you'll see when you press Run, and the headers don't have to be downloaded a second time.
+In addition, In-Browser Clangd and the in-browser compiler use the same LLVM source code, and share the same standard library headers and compile flags. So the errors clangd flags are the errors you'll see when you press Run, and the headers are downloaded only once: whichever of the two needs them first downloads them, and the other reuses them.
 
 ## Making In-Browser Clangd smooth!
 
@@ -93,16 +93,13 @@ Here are the measured times (in milliseconds):
 
 ## File size
 
-Since it runs in the browser, file size is certainly a very important point. We originally estimated that the file could be over 200 MB, but once we actually compiled and compressed it, it came to only about 9 MB. An ordinary connection can download it in around 3 seconds, and thanks to our caching system, it only needs to be downloaded on first use or after an update; the rest of the time it can be used right away.
+Since it runs in the browser, file size is certainly a very important point. We originally estimated that the file could be over 200 MB, but once we actually compiled and compressed it, it came to only about 6.5 MB, or about 9 MB together with the headers it shares with the compiler. An ordinary connection can download it in around 3 seconds, and thanks to our caching system, it only needs to be downloaded on first use or after an update; the rest of the time it can be used right away.
 
 ## Getting started
 
-In-Browser Clangd is now on for every user who has downloaded the in-browser compiler, and it turns on automatically once the download finishes. If you still only see the old completions, open the editor's settings and check that:
+In-Browser Clangd doesn't need the in-browser compiler: when you open the editor, it downloads by itself and turns on automatically once the download finishes. If you still only see the old completions, open the editor's settings and check that "Errors and Completions" is turned on. The line below it shows what In-Browser Clangd is doing, such as its download progress or that it is running.
 
-1. The in-browser compiler has finished downloading.
-2. "Errors and Completions" is turned on. The line below it shows what In-Browser Clangd is doing, such as downloading or running.
-
-"Errors and Completions" is on by default on devices with at least 4 cores and 4 GB of memory, the same threshold as the "Auto" mode of in-browser compilation; on slower devices it is off by default, but you can turn it on yourself. If the browser has data saver mode turned on, clangd is only downloaded after you agree to it in the settings. In-Browser Clangd runs entirely on your device, and your code is not sent to our servers while it runs, so it also works in Privacy Mode.
+"Errors and Completions" is on by default on devices with at least 4 cores and 4 GB of memory, the same threshold as the "Auto" mode of in-browser compilation; on slower devices it is off by default, but you can turn it on yourself. If the browser has data saver mode turned on, or the connection is very slow, clangd is only downloaded after you agree to it in the settings. In-Browser Clangd runs entirely on your device, and your code is not sent to our servers while it runs, so it also works in Privacy Mode.
 
 ## Closing words
 

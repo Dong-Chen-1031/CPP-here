@@ -10,8 +10,9 @@ import {
     WASI,
 } from "@bjorn3/browser_wasi_shim";
 import { rankCompletions } from "./clangdRanking";
-import { COMPILE_FLAGS } from "./config";
-import { fetchToolchainFile, type DownloadProgress } from "./toolchainCache";
+import { COMPILE_FLAGS, COMPRESSED_SUFFIX } from "./config";
+import { fetchToolchainFile } from "./downloads";
+import { unzstd } from "./zstd";
 
 const scope = globalThis as unknown as {
     onmessage: ((event: MessageEvent<string>) => void) | null;
@@ -215,15 +216,8 @@ function schedulePump() {
     setTimeout(pump, 0);
 }
 
-async function gunzip(
-    url: string,
-    onProgress?: DownloadProgress,
-): Promise<Response> {
-    const response = await fetchToolchainFile(url, onProgress);
-    return new Response(
-        response.body!.pipeThrough(new DecompressionStream("gzip")),
-    );
-}
+const decompressed = async (url: string) =>
+    unzstd(await fetchToolchainFile(url));
 
 /** A tar archive as browser_wasi_shim's directory tree. */
 function untar(bytes: Uint8Array): Map<string, File | Directory> {
@@ -264,32 +258,18 @@ function untar(bytes: Uint8Array): Map<string, File | Directory> {
     return root;
 }
 
-/** Posts cppHere/progress while clangd.wasm downloads, at most every 100 ms. */
-function reportDownload(): DownloadProgress {
-    let last = 0;
-    return (loaded, total) => {
-        const done = total > 0 && loaded >= total;
-        const now = performance.now();
-        if (!done && loaded > 0 && now - last < 100) return;
-        last = now;
-        post({
-            jsonrpc: "2.0",
-            method: "cppHere/progress",
-            params: { loaded, total },
-        });
-    };
-}
-
 async function load(base: string, url: string): Promise<Exports> {
     const [module, resources, header] = await Promise.all([
-        gunzip(url, reportDownload()).then((r) =>
+        decompressed(url).then((r) =>
             WebAssembly.compileStreaming(
                 new Response(r.body, {
                     headers: { "Content-Type": "application/wasm" },
                 }),
             ),
         ),
-        gunzip(base + "llvm-resources.tar.gz.bin").then((r) => r.arrayBuffer()),
+        decompressed(base + "llvm-resources.tar" + COMPRESSED_SUFFIX).then(
+            (r) => r.arrayBuffer(),
+        ),
         fetchToolchainFile(base + "stdcxx.h").then((r) => r.arrayBuffer()),
     ]);
     const root = new Map<string, File | Directory>([

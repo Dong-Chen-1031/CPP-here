@@ -27,16 +27,19 @@ import {
     truncate,
     type BuildOutcome,
 } from "@/lib/productEvents";
+import { packageDownload } from "./packages";
 import { serverBuild } from "./serverBuild";
 import { failedBuild } from "./buildResult";
 import {
     DOWNLOADED,
     NOT_DOWNLOADED,
     browserBuild,
+    browserBuildDownloads,
     browserCompilerProgressStore,
     browserCompilerSupported,
     cancelBrowserBuild,
     downloadBrowserCompiler,
+    downloadForBrowserBuild,
     isBrowserCompilerDownloaded,
     precompiledHeadersOf,
     warmBrowserCompiler,
@@ -106,7 +109,7 @@ const store = getDefaultStore();
 const get: Getter = (anAtom) => store.get(anAtom);
 
 // Let the page finish loading before a background download competes with it.
-const BACKGROUND_DOWNLOAD_DELAY_MS = 10_000;
+const BACKGROUND_DOWNLOAD_DELAY_MS = 3_000;
 // An in-browser compile slower than this suggests the server instead.
 const SLOW_BUILD_MS = 7_000;
 // How long auto mode leaves a failed server alone before trying it again.
@@ -184,7 +187,6 @@ interface NavigatorHints {
         saveData?: boolean;
         type?: string;
         effectiveType?: string;
-        downlink?: number;
     };
 }
 
@@ -198,7 +200,7 @@ export function deviceCanCompile() {
     );
 }
 
-/** About 26 MB: only on a capable device with a fast, unmetered connection. */
+/** About 17 MB: only on a capable device with a fast, unmetered connection. */
 export function canDownloadInBackground() {
     if (!deviceCanCompile()) return false;
     const { connection } = navigator as Navigator & NavigatorHints;
@@ -206,8 +208,7 @@ export function canDownloadInBackground() {
         return (
             !connection.saveData &&
             connection.type !== "cellular" &&
-            (connection.effectiveType ?? "4g") === "4g" &&
-            (connection.downlink ?? Infinity) >= 5
+            (connection.effectiveType ?? "4g") === "4g"
         );
     // Safari and Firefox tell nothing about the connection: skip phones and
     // tablets, which may be on mobile data.
@@ -238,18 +239,28 @@ function downloadInBackground() {
 async function tryDownloadInBackground() {
     const ready = () =>
         !backgroundDownloadFailed &&
-        effectiveCompilerMode() === "auto" &&
+        effectiveCompilerMode() !== "server" &&
         store.get(browserCompilerProgressStore) === NOT_DOWNLOADED;
     if (!ready() || !canDownloadInBackground()) return;
+    // clangd downloads first.
+    await packageDownload("clangd")?.catch(() => {});
     // Without Cache Storage (insecure origins, some private windows) nothing
     // would be kept: every page load would download it again.
     if (!(await openToolchainCache()) || !ready()) return;
     if (await downloadBrowserCompiler("background")) return;
     backgroundDownloadFailed = true;
+    // Only auto mode keeps compiling on the server.
+    const auto = effectiveCompilerMode() === "auto";
     addAlert({
-        title: i18next.t("editor:compiler.backgroundDownloadFailedTitle"),
+        title: i18next.t(
+            auto
+                ? "editor:compiler.backgroundDownloadFailedTitle"
+                : "editor:compiler.downloadFailedTitle",
+        ),
         description: i18next.t(
-            "editor:compiler.backgroundDownloadFailedDescription",
+            auto
+                ? "editor:compiler.backgroundDownloadFailedDescription"
+                : "editor:compiler.downloadFailed",
         ),
     });
 }
@@ -266,8 +277,8 @@ export async function startBrowserCompilerDownload() {
 
 let prepared = false;
 /**
- * Reads whether the in-browser compiler is downloaded and, in auto mode on a
- * capable device, downloads it in the background once the page has settled.
+ * Reads whether the in-browser compiler is downloaded and, unless builds go to
+ * the server, downloads it in the background on a capable device.
  * Then keeps it warmed up whenever the next build would use it.
  */
 export function prepareBuild() {
@@ -391,21 +402,23 @@ async function buildInBrowser(
     waits: BuildWaits,
     fallbackFrom?: BuildTarget,
 ): Promise<BuildResult | null> {
-    const downloading = !(await isBrowserCompilerDownloaded());
+    const compilerMissing = !(await isBrowserCompilerDownloaded());
+    // The compiler, or only this standard's PCH.
+    const downloading = await browserBuildDownloads(code, cppVersion);
     store.set(buildingWithStore, {
         target: "browser",
         downloading,
         fallbackFrom,
     });
     if (downloading) {
-        if (offerAuto) suggestAutoWhileDownloading();
+        if (compilerMissing && offerAuto) suggestAutoWhileDownloading();
         const left = new Promise<null>((resolve) => {
             leaveDownload = () => resolve(null);
         });
         // Stopping leaves the download running: the next build can use it.
         const downloadStarted = performance.now();
         const downloaded = await Promise.race([
-            downloadBrowserCompiler("build"),
+            downloadForBrowserBuild(code, cppVersion),
             left,
             stop,
         ]);

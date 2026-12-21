@@ -12,6 +12,7 @@ import {
     readToolchainInputs,
     toolchainId,
 } from "../../scripts/toolchain-id.mjs";
+import { COMPRESSED_SUFFIX, pchFile } from "../../scripts/zstd.mjs";
 import { testEnv } from "./test-env.mjs";
 
 const frontend = path.resolve(
@@ -22,7 +23,7 @@ const server = await createServer({
     configFile: false,
     optimizeDeps: {
         entries: ["test/browser/index.html"],
-        include: ["@bjorn3/browser_wasi_shim"],
+        include: ["@bjorn3/browser_wasi_shim", "zstddec/stream"],
     },
     root: frontend,
     publicDir: path.join(frontend, "public"),
@@ -36,16 +37,24 @@ const browser = await chromium.launch({
     args: ["--no-sandbox"],
 });
 const STD = "c++17";
-const pchSize = (
-    await fs.stat(
-        path.join(
-            frontend,
-            "public/toolchain",
-            (await readToolchainInputs()).id,
-            STD + ".pch.gz.bin",
+const toolchainDir = path.join(
+    frontend,
+    "public/toolchain",
+    (await readToolchainInputs()).id,
+);
+const pchSize = (await fs.stat(path.join(toolchainDir, pchFile(STD)))).size;
+// The "compiler" package, less the manifest.
+const toolchainFiles = [
+    "bundle.js",
+    ...JSON.parse(
+        await fs.readFile(
+            path.join(frontend, "src/compiler/toolchain.json"),
+            "utf8",
         ),
-    )
-).size;
+    ).assets.map((name) => name + COMPRESSED_SUFFIX),
+    "stdcxx.h",
+    "memory-helpers.o",
+];
 const ROUNDS = Number(process.env.ROUNDS || 3);
 const plain = (n) =>
     `#include <iostream>\nint main() { int x = ${n}; std::cout << x * 2; }\n`;
@@ -148,7 +157,7 @@ function within(promise, ms, message) {
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-const STEPS = 12;
+const STEPS = 14;
 let step = 0;
 const progress = (title) => console.log(`[${++step}/${STEPS}] ${title}`);
 
@@ -156,6 +165,128 @@ const median = (values) =>
     [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 try {
+    // Against the manifest's sizes, PCH included.
+    progress("A first build's download reports its bytes");
+    {
+        const fresh = await browser.newContext();
+        const { page, toolchainRequests } = await openPage(fresh);
+        const manifest = JSON.parse(
+            await fs.readFile(path.join(toolchainDir, "manifest.json"), "utf8"),
+        );
+        const expected = [...toolchainFiles, pchFile(STD)];
+        const total = expected.reduce(
+            (sum, name) => sum + manifest.sizes[name],
+            0,
+        );
+        // About 3 seconds.
+        const cdp = await fresh.newCDPSession(page);
+        await cdp.send("Network.emulateNetworkConditions", {
+            offline: false,
+            latency: 0,
+            downloadThroughput: total / 3,
+            uploadThroughput: -1,
+        });
+        assert.equal(
+            await page.evaluate(
+                ({ source, std }) => window.compilerTest.downloads(source, std),
+                { source: bits(0), std: STD },
+            ),
+            true,
+        );
+        const { ok, seen, state } = await page.evaluate(
+            ({ source, std }) => window.compilerTest.download(source, std),
+            { source: bits(0), std: STD },
+        );
+        assert.equal(ok, true);
+        assert.equal(state, 101, "the compiler is not marked downloaded");
+        for (const name of expected)
+            assert.ok(toolchainRequests.includes(name), name + " not fetched");
+        assert.deepEqual(seen.at(-1), { ...seen.at(-1), loaded: total, total });
+        const counted = seen.filter((step) => step.total === total);
+        assert.ok(
+            counted.length >= 20,
+            `the bar moved ${counted.length} times: ` + JSON.stringify(seen),
+        );
+        counted.reduce((before, step) => {
+            assert.ok(step.loaded >= before.loaded, "the bar moved back");
+            return step;
+        });
+        const largest = Math.max(
+            ...counted
+                .slice(1)
+                .map((step, i) => step.loaded - counted[i].loaded),
+        );
+        assert.ok(
+            largest < total / 5,
+            `the bar jumped by ${Math.round((largest * 100) / total)}%`,
+        );
+        console.log(
+            `  ${counted.length} updates, the largest ${((largest * 100) / total).toFixed(1)}% of ${(total / 1e6).toFixed(1)} MB`,
+        );
+        assert.equal(
+            await page.evaluate(
+                ({ source, std }) => window.compilerTest.downloads(source, std),
+                { source: bits(0), std: STD },
+            ),
+            false,
+            "a second build would download again",
+        );
+        const build = await compile(page, bits(1));
+        assert.equal(build.ok, true, build.errors.join("\n"));
+        assert.equal(build.usedPch, true);
+        await fresh.close();
+    }
+
+    // The "sysroot" package.
+    progress("Files two downloads share are downloaded once");
+    {
+        const sysroot = ["llvm-resources.tar" + COMPRESSED_SUFFIX, "stdcxx.h"];
+        const manifest = JSON.parse(
+            await fs.readFile(path.join(toolchainDir, "manifest.json"), "utf8"),
+        );
+        const download = (page) =>
+            page.evaluate(
+                ({ source, std }) => window.compilerTest.download(source, std),
+                { source: plain(0), std: STD },
+            );
+        const once = (requests) =>
+            assert.deepEqual(
+                [...requests].sort(),
+                [...toolchainFiles, "manifest.json"].sort(),
+            );
+
+        const after = await browser.newContext();
+        const first = await openPage(after);
+        await first.page.evaluate(() =>
+            window.compilerTest.ensure(["sysroot"]),
+        );
+        assert.deepEqual(
+            [...first.toolchainRequests].sort(),
+            [...sysroot, "manifest.json"].sort(),
+        );
+        const { ok, seen } = await download(first.page);
+        assert.equal(ok, true);
+        assert.equal(
+            seen.at(-1).total,
+            toolchainFiles
+                .filter((name) => !sysroot.includes(name))
+                .reduce((sum, name) => sum + manifest.sizes[name], 0),
+        );
+        once(first.toolchainRequests);
+        await after.close();
+
+        const together = await browser.newContext();
+        const second = await openPage(together);
+        const [, both] = await Promise.all([
+            second.page.evaluate(() => window.compilerTest.ensure(["sysroot"])),
+            download(second.page),
+        ]);
+        assert.equal(both.ok, true);
+        once(second.toolchainRequests);
+        assert.equal((await compile(second.page, plain(1))).ok, true);
+        await together.close();
+    }
+
     const context = await browser.newContext();
 
     // Nothing downloaded yet: a warm-up must not start the download.
@@ -182,7 +313,7 @@ try {
         );
         assert.equal((await warm(page, bits(0), true)).ok, true);
         assert.ok(
-            toolchainRequests.includes(STD + ".pch.gz.bin"),
+            toolchainRequests.includes(pchFile(STD)),
             "warm-up did not fetch the PCH",
         );
         const build = await compile(page, bits(1));
@@ -203,7 +334,7 @@ try {
                 }
                 return false;
             },
-            { name: STD + ".pch.gz.bin", size: pchSize },
+            { name: pchFile(STD), size: pchSize },
             { polling: 500 },
         );
         await page.close();
@@ -218,15 +349,12 @@ try {
         let pchRequests = 0;
         let requested;
         const pchRequested = new Promise((resolve) => (requested = resolve));
-        await context.route(
-            "**/" + OTHER_STD + ".pch.gz.bin",
-            async (route) => {
-                pchRequests++;
-                requested();
-                await released;
-                await route.continue();
-            },
-        );
+        await context.route("**/" + pchFile(OTHER_STD), async (route) => {
+            pchRequests++;
+            requested();
+            await released;
+            await route.continue();
+        });
         await page.evaluate(
             ({ std, source }) => {
                 window.otherWarmUp = window.compilerTest.warm(
@@ -271,7 +399,7 @@ try {
         assert.equal(built.ok, true, built.errors.join("\n"));
         assert.equal(built.usedPch, true);
         assert.equal(pchRequests, 1, "the PCH was downloaded twice");
-        await context.unroute("**/" + OTHER_STD + ".pch.gz.bin");
+        await context.unroute("**/" + pchFile(OTHER_STD));
         await page.close();
     }
 
@@ -281,7 +409,7 @@ try {
         const released = new Promise((resolve) => (release = resolve));
         let requested;
         const firstRequest = new Promise((resolve) => (requested = resolve));
-        const pattern = "**/" + std + ".pch.gz.bin";
+        const pattern = "**/" + pchFile(std);
         let requests = 0;
         const handled = [];
         await context.route(pattern, (route) => {
