@@ -28,7 +28,8 @@ const server = await createServer({
     root: frontend,
     publicDir: path.join(frontend, "public"),
     plugins: [toolchainId(), testEnv()],
-    server: { host: "127.0.0.1", port: 5182 },
+    // No HMR socket: when Chrome drops it, Vite's client reloads the page.
+    server: { host: "127.0.0.1", port: 5182, ws: false, hmr: false },
 });
 await server.listen();
 const browser = await chromium.launch({
@@ -157,7 +158,7 @@ function within(promise, ms, message) {
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-const STEPS = 14;
+const STEPS = 15;
 let step = 0;
 const progress = (title) => console.log(`[${++step}/${STEPS}] ${title}`);
 
@@ -485,6 +486,38 @@ try {
         assert.ok(build.ms < 60_000, `waited ${build.ms} ms`);
         await stall.done();
         assert.equal(await page.evaluate(() => window.stalledWarmUp), true);
+        await page.close();
+    }
+
+    // As the editor builds: the download step gives up, and the build that
+    // follows does not wait again.
+    progress("A stalled PCH download holds the download step at most 15 s");
+    {
+        const { page } = await openPage(context);
+        const stall = await stallPch("c++23", false);
+        const waited = await within(
+            page.evaluate(
+                async ({ std, source }) => {
+                    const t = performance.now();
+                    const { ok } = await window.compilerTest.download(
+                        source,
+                        std,
+                    );
+                    return { ok, ms: Math.round(performance.now() - t) };
+                },
+                { std: "c++23", source: bits(10) },
+            ),
+            60_000,
+            "the download step waited too long",
+        );
+        assert.equal(waited.ok, true);
+        assert.ok(waited.ms >= 14_000, `waited only ${waited.ms} ms`);
+        assert.ok(waited.ms < 30_000, `waited ${waited.ms} ms`);
+        const build = await buildBits(page, "c++23");
+        assert.equal(build.ok, true, build.errors.join("\n"));
+        assert.equal(build.usedPch, true);
+        assert.ok(build.ms < 14_000, `the build waited ${build.ms} ms more`);
+        await stall.done();
         await page.close();
     }
 

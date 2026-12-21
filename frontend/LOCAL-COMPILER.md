@@ -71,12 +71,15 @@ them, and without every length the bar counted finished files, so it jumped to
 77% at once (seven of the nine files are small) and moved twice more. A build of
 code that starts with `#include <bits/stdc++.h>` downloads its standard's PCH
 alongside the compiler, in the same bar, also when only the PCH is missing;
-before, the worker fetched it after the compiler, with nothing shown.
+before, the worker fetched it after the compiler, with nothing shown. The
+build waits for that PCH while its bytes arrive, at most 15 seconds without
+one; the worker then fetches it, and the build does not wait again.
 `browserCompilerBytesStore` holds the bytes, published at most every 50 ms;
 `useDownloadProgress()` (`src/components/compilerDownload.tsx`) eases them
 with a critically damped spring for the bar and the percentage. A `.zst.bin`
 file whose length differs from the manifest's is not stored, and the manifest
-is read again from the network: its sizes may be an older build's.
+is read again from the network (10 seconds at most): its sizes may be an
+older build's.
 
 Everything the page downloads goes one way (`src/service/packages.ts`). A
 package names the files a feature needs, each next to a `manifest.json` with
@@ -312,8 +315,10 @@ mode does not change it (it all runs on the device). The page downloads the
 `clangd` package (8.6 MB, 6.5 MB once the compiler is there) as soon as the
 editor loads, on any connection, and then starts the worker; only with the
 browser's data saver on, or an effective connection type of 2g, it waits for
-the user's OK in the settings. The settings show the download's progress. A
-new `CLANGD_ID` deletes the old file. The setting "Errors and Completions"
+the user's OK in the settings, also where there is no Cache Storage. The
+settings show the download's progress. A file the cache does not take (out of
+quota) does not stop clangd: the worker fetches it. A new `CLANGD_ID` deletes
+the old file. The setting "Errors and Completions"
 turns it off.
 
 Headless Chromium, 4 cores (`node test/browser/clangd.mjs [chromium|webkit]`):

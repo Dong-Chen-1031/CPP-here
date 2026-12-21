@@ -11,6 +11,9 @@ export interface DownloadOptions {
 /** A body that is not as long as its manifest says. */
 export class WrongLength extends Error {}
 
+/** Downloaded, but the cache did not take it (out of quota). */
+export class NotStored extends Error {}
+
 const stored = (body: Blob, type: string | null) =>
     new Response(body, {
         headers: { "Content-Type": type ?? "application/octet-stream" },
@@ -46,13 +49,26 @@ async function read(url: string, { size, signal, onBytes }: DownloadOptions) {
 /** Downloads `url` into the cache. */
 export async function downloadFile(url: string, options: DownloadOptions = {}) {
     const { body, type } = await read(url, options);
-    await (await openToolchainCache())?.put(url, stored(body, type));
+    const cache = await openToolchainCache();
+    await cache?.put(url, stored(body, type)).catch((error) => {
+        throw new NotStored(`${error}: ${url}`);
+    });
 }
+
+const REFRESH_TIMEOUT_MS = 10_000;
 
 /** Downloads `url` again; the query gets past the caches and public/sw.js. */
 export async function refreshFile(url: string) {
-    const { body, type } = await read(`${url}?${Date.now()}`, {});
-    await (await openToolchainCache())?.put(url, stored(body, type));
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), REFRESH_TIMEOUT_MS);
+    try {
+        const { body, type } = await read(`${url}?${Date.now()}`, {
+            signal: abort.signal,
+        });
+        await (await openToolchainCache())?.put(url, stored(body, type));
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 /** From the cache, or downloaded into it. */

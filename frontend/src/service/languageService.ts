@@ -18,6 +18,7 @@ import type { CompletionContext } from "@codemirror/autocomplete";
 import type { Extension } from "@codemirror/state";
 import DOMPurify from "dompurify";
 import { CLANGD_ID } from "@/compiler/config";
+import { NotStored } from "@/compiler/downloads";
 import { openToolchainCache } from "@/compiler/toolchainCache";
 import { definitionLink } from "@/lib/definitionLink";
 import { privacyMode } from "@/lib/privacy";
@@ -127,16 +128,20 @@ let download: Promise<void> | undefined;
 
 /** False while the user's OK is due. */
 async function downloaded(): Promise<boolean> {
-    // No Cache Storage: the worker fetches.
-    if (!(await openToolchainCache()) || (await packagesDownloaded(["clangd"])))
-        return true;
+    const cache = await openToolchainCache();
+    if (cache && (await packagesDownloaded(["clangd"]))) return true;
     if (!download && !downloadsOnItsOwn() && !store.get(downloadAllowedStore))
         return false;
+    // No Cache Storage: the worker fetches.
+    if (!cache) return true;
     store.set(phaseStore, { state: "downloading" });
     download ??= downloadPackages(["clangd"], transfer).finally(() => {
         download = undefined;
     });
-    await download;
+    // Out of quota: the worker fetches what was not stored.
+    await download.catch((error) => {
+        if (!(error instanceof NotStored)) throw error;
+    });
     return true;
 }
 

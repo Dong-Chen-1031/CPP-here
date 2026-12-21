@@ -192,8 +192,33 @@ export async function downloadForBrowserBuild(
         (await isBrowserCompilerDownloaded()) ||
         (await downloadBrowserCompiler("build"));
     // A failed compiler does not wait for the PCH.
-    if (compiler) await pch;
+    if (compiler && pch) await whileMoving(pch);
     return compiler;
+}
+
+// PCH downloads no build waits for again: the worker fetches.
+const stalled = new WeakSet<Promise<boolean>>();
+
+/** Waits for a PCH download, at most PCH_WAIT_MS without a byte. */
+function whileMoving(pch: Promise<boolean>) {
+    return new Promise<void>((resolve) => {
+        let timer: ReturnType<typeof setTimeout>;
+        const done = () => {
+            clearTimeout(timer);
+            unsubscribe();
+            resolve();
+        };
+        const moved = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                stalled.add(pch);
+                done();
+            }, PCH_WAIT_MS);
+        };
+        const unsubscribe = store.sub(browserCompilerBytesStore, moved);
+        moved();
+        pch.then(done, done);
+    });
 }
 
 const cancelledBuild = (): BuildResult => ({
@@ -285,7 +310,7 @@ function preparePch(
 /** Waits for the PCH download of `std`, if any, at most PCH_WAIT_MS. */
 function waitForPchDownload(std: string) {
     const pending = pchDownloads.get(pchUrl(std));
-    if (!pending) return;
+    if (!pending || stalled.has(pending)) return;
     return new Promise<void>((resolve) => {
         const done = () => {
             clearTimeout(timer);
