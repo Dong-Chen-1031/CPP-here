@@ -1,0 +1,42 @@
+name: Sync to the private repository
+
+# Pushes main to Dong-Chen-1031/CPP-here.Private with a deploy key that has
+# write access there; its private key is the PRIVATE_REPO_DEPLOY_KEY secret.
+on:
+    push:
+        branches:
+            - main
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: sync-private
+    cancel-in-progress: false
+
+jobs:
+    sync:
+        name: Push main to CPP-here.Private
+        if: github.repository == 'Dong-Chen-1031/CPP-here'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            # Not forced: if the private main has commits that this one
+            # doesn't, the push fails instead of overwriting them
+            - name: Push
+              env:
+                  DEPLOY_KEY: ${{ secrets.PRIVATE_REPO_DEPLOY_KEY }}
+              run: |
+                  install -m 700 -d ~/.ssh
+                  printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/private_repo
+                  chmod 600 ~/.ssh/private_repo
+                  echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> ~/.ssh/known_hosts
+                  export GIT_SSH_COMMAND="ssh -i ~/.ssh/private_repo -o IdentitiesOnly=yes"
+                  git push git@github.com:Dong-Chen-1031/CPP-here.Private.git refs/remotes/origin/main:refs/heads/main
