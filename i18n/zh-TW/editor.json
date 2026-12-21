@@ -51,6 +51,7 @@
             "browser": "正在瀏覽器中編譯",
             "server": "正在伺服器上編譯",
             "downloading": "正在下載瀏覽器內編譯：{{progress}}%",
+            "downloadSize": "{{loaded}} / {{total}} MB",
             "verifying": "正在驗證，完成後會在伺服器上編譯",
             "fallbackToBrowser": "伺服器目前無法使用，改由瀏覽器編譯程式碼。",
             "fallbackToServer": "瀏覽器內編譯目前無法使用，改由伺服器編譯程式碼。"
@@ -199,21 +200,17 @@
             "server": "一律在我們的伺服器上編譯。"
         },
         "compilerDownload": {
-            "notDownloaded": "首次使用需下載約 26 MB。",
+            "notDownloaded": "首次使用需下載約 17 MB。",
             "downloading": "下載中：{{progress}}%。",
             "downloaded": "已下載。"
         },
         "languageFeatures": "即時錯誤與補全",
-        "languageFeaturesDesc": "在你打字時檢查程式碼並提供補全，使用這台裝置上的 clangd（下載瀏覽器內編譯器後，會再下載約 9 MB）。",
+        "languageFeaturesDesc": "在你打字時檢查程式碼並提供補全，使用這台裝置上的 clangd（需下載約 9 MB）。",
         "languageFeaturesStatus": {
             "slowDevice": "這台裝置不到 4 核心或 4 GB 記憶體，所以預設關閉，仍可手動開啟。",
-            "needsCompiler": "需要先下載瀏覽器內編譯器（約 26 MB）。",
-            "downloadCompiler": "立即下載",
-            "compilerDownloading": "正在下載瀏覽器內編譯器：{{progress}}%，完成後就會啟動。",
-            "saveData": "已開啟省流量，所以不會自動下載 clangd（約 9 MB）。",
+            "waiting": "網路較慢或已開啟省流量，所以不會自動下載 clangd（約 9 MB）。",
             "download": "立即下載",
-            "downloading": "正在下載 clangd：{{progress}}%。",
-            "downloadingSize": "正在下載 clangd：{{size}} MB。",
+            "downloading": "正在下載 clangd：{{progress}}%（{{loaded}} / {{total}} MB）。",
             "starting": "正在啟動 clangd…",
             "ready": "運作中。",
             "failed": "clangd 無法載入。",
@@ -278,7 +275,7 @@
         "offline": "目前沒有網路連線，無法使用伺服器編譯。在有網路時下載瀏覽器內編譯，之後離線也能編譯。",
         "timedOut": "瀏覽器編譯超過 180 秒，已逾時。",
         "downloadingTitle": "正在下載瀏覽器內編譯",
-        "downloadingDescription": "首次下載約 26 MB。在自動模式下，下載期間會先在伺服器上編譯，瀏覽器內編譯則在背景下載。",
+        "downloadingDescription": "首次下載約 17 MB。在自動模式下，下載期間會先在伺服器上編譯，瀏覽器內編譯則在背景下載。",
         "switchToAuto": "切換為自動",
         "clangFailedTitle": "瀏覽器內編譯失敗",
         "clangFailedDescription": "瀏覽器內編譯不支援 C++ 例外處理（try、catch、throw），伺服器則支援。如果這段程式碼應該能編譯，請改用伺服器試試。",
@@ -313,7 +310,7 @@
         "detail": "開啟隱私模式後，除了下載本站自己的檔案（網頁、程式腳本和瀏覽器內編譯器），網站不會發出任何請求。",
         "details": {
             "telemetry": "不傳送使用情況分析。",
-            "compiler": "程式碼一律在瀏覽器中編譯，不會送到我們的伺服器。第一次編譯會下載編譯器（約 26 MB）。",
+            "compiler": "程式碼一律在瀏覽器中編譯，不會送到我們的伺服器。第一次編譯會下載編譯器（約 17 MB）。",
             "share": "分享程式碼與開啟分享連結都會停用。",
             "stats": "你的編譯與執行次數不會計入首頁的統計數字。",
             "csp": "以內容安全政策（CSP）擋下網頁可能發出的其他所有請求。"
