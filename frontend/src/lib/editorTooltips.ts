@@ -3,7 +3,8 @@
 import type { Rect } from "@codemirror/view";
 import { EditorView } from "@codemirror/view";
 
-const MONO =
+/** Like --font-jetbrains, which only exists as a class. */
+export const MONO =
     'var(--font-jetbrains-mono), "Consolas", "Liberation Mono", ui-monospace, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", monospace';
 
 const surface = {
@@ -19,6 +20,7 @@ export const editorTooltips = EditorView.theme(
         ".cm-tooltip": {
             ...surface,
             fontFamily: MONO,
+            fontVariantLigatures: "none",
             fontSize: "0.92em",
             lineHeight: "1.5",
         },
@@ -104,6 +106,7 @@ export const editorTooltips = EditorView.theme(
                 margin: "8px -12px",
             },
             "& code": {
+                fontFamily: "inherit",
                 border: "none",
                 padding: "0",
                 background: "none",
@@ -111,6 +114,7 @@ export const editorTooltips = EditorView.theme(
                 color: "oklch(0.86 0.09 200)",
             },
             "& pre": {
+                fontFamily: "inherit",
                 margin: "6px 0 0",
                 padding: "6px 8px",
                 borderRadius: "calc(var(--radius) - 4px)",

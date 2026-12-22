@@ -1,7 +1,6 @@
 import type { Replayer } from "@rrweb/replay";
 import chineseBold from "@/assets/demo/fonts/chinese-bold.woff2?url";
 import chineseRegular from "@/assets/demo/fonts/chinese-regular.woff2?url";
-import code from "@/assets/demo/fonts/code.woff2?url";
 
 interface Recording {
     touch?: boolean;
@@ -138,17 +137,16 @@ function fontFaces(): string[] {
 
 /** The fonts of the pictures (scripts/demo-fonts.py), or the text would jump. */
 const STAND_INS = [
-    ["Menlo", 400, code],
     ["PingFang TC", 400, chineseRegular],
     ["PingFang TC", 700, chineseBold],
 ].map(
     ([family, weight, url]) =>
-        `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url("${url}") format("woff2");${url === code ? "" : " unicode-range: U+2E80-FFEF;"} }`,
+        `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url("${url}") format("woff2"); unicode-range: U+2E80-FFEF; }`,
 );
 
 function preloadFonts() {
-    const isChinese = document.documentElement.lang.startsWith("zh");
-    for (const url of isChinese ? [code, chineseRegular, chineseBold] : [code])
+    if (!document.documentElement.lang.startsWith("zh")) return;
+    for (const url of [chineseRegular, chineseBold])
         fetch(url, { priority: "low" }).catch(() => {});
 }
 

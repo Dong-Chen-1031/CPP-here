@@ -15,7 +15,12 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { fetchSharedCode } from "@/service/share";
 import { getDefaultStore } from "jotai";
-import { codeStore, inputStore, testCasesStore } from "@/store/atom";
+import {
+    codeStore,
+    editorErrorStore,
+    inputStore,
+    testCasesStore,
+} from "@/store/atom";
 import { importOutputCases, outputStore } from "@/store/outputStore";
 import { Spinner } from "./ui/spinner";
 import { addAlert } from "@/lib/alert";
@@ -164,6 +169,7 @@ export function ShareReceiveDialog() {
                                     const data = res.data;
                                     if (checkedItems.code) {
                                         defaultStore.set(codeStore, data.code);
+                                        defaultStore.set(editorErrorStore, []);
                                     }
                                     if (checkedItems.input) {
                                         defaultStore.set(

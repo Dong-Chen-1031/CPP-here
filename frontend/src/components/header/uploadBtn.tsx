@@ -8,7 +8,7 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Upload } from "lucide-react";
 
 import { useStore } from "jotai";
-import { codeStore } from "@/store/atom";
+import { codeStore, editorErrorStore } from "@/store/atom";
 import { countLines, track } from "@/lib/productEvents";
 
 import Tip from "@/components/ui/tips";
@@ -34,7 +34,9 @@ export function UploadButton({
             const content = e.target?.result;
             if (typeof content !== "string") return;
             const previous = store.get(codeStore);
+            const previousErrors = store.get(editorErrorStore);
             store.set(codeStore, content);
+            store.set(editorErrorStore, []);
             const dot = file.name.lastIndexOf(".");
             track("code_uploaded", {
                 file_name: file.name,
@@ -49,7 +51,10 @@ export function UploadButton({
                 duration: UNDO_ALERT_MS,
                 action: {
                     text: t("common:undo"),
-                    onClick: () => store.set(codeStore, previous),
+                    onClick: () => {
+                        store.set(codeStore, previous);
+                        store.set(editorErrorStore, previousErrors);
+                    },
                 },
             });
         };

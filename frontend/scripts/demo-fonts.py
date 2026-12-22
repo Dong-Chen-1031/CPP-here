@@ -2,16 +2,9 @@
 # requires-python = ">=3.10"
 # dependencies = ["fonttools[woff]"]
 # ///
-"""Makes the fonts that the home page's demos are replayed with.
+"""Subsets the Chinese fonts that the home page's demos are replayed with.
 
-The editor's code and Chinese use fonts of whoever watches, which look different
-from those in the pictures that are shown while a demo loads: the text would jump
-once it plays. So the player (src/components/landing/story/player.ts) gets the
-fonts that the pictures were taken with, cut down to the characters there are in
-the recordings.
-
-Run it after scripts/record-demo.mjs, on the same computer (needs
-fonts-noto-cjk and fonts-liberation):
+Run it after scripts/record-demo.mjs (needs fonts-noto-cjk):
 
     uv run scripts/demo-fonts.py
 """
@@ -41,7 +34,7 @@ def make(font: TTFont, text: set[str], name: str) -> None:
     options.flavor = "woff2"
     options.hinting = False
     options.layout_features = []
-    # Both licenses want the notice kept, but not the name.
+    # The license wants the notice kept, but not the name.
     options.name_IDs = [0, 13, 14]
     subsetter = subset.Subsetter(options)
     subsetter.populate(text="".join(text))
@@ -65,11 +58,6 @@ def main() -> None:
             if font["name"].getDebugName(1) == "Noto Sans CJK TC"
         )
         make(font, chinese, f"chinese-{weight.lower()}")
-    make(
-        TTFont(SYSTEM / "truetype/liberation/LiberationMono-Regular.ttf"),
-        {chr(code) for code in range(0x20, 0x7F)},
-        "code",
-    )
 
 
 main()
