@@ -11,10 +11,16 @@
     "hero": {
         "title": "Next-generation",
         "title2": "online C++ compiler.",
-        "description": "An open-source, lightweight yet powerful online C++ compiler built for competitive programming",
+        "tagline": "Built for competitive programming: {{import}} the samples, {{write}} with clangd, {{compile}} and {{test}}, all {{local}}.",
+        "terms": {
+            "import": "import",
+            "write": "write",
+            "compile": "compile",
+            "test": "test",
+            "local": "on your own device"
+        },
         "startCoding": "Start Coding",
-        "starOnGithub": "Star on Github",
-        "imageAlt": "The C++ Here online compiler running a Hello World program against three test cases"
+        "starOnGithub": "Star on Github"
     },
     "features": {
         "label": "features",
@@ -63,24 +69,54 @@
         "openSourceDescription": "Audit it, fork it, ship it. MIT licensed.",
         "starGithub": "Star on GitHub →"
     },
+    "story": {
+        "problem": {
+            "title": "Prefix Sums"
+        },
+        "controls": {
+            "label": "Demo steps",
+            "play": "Play",
+            "pause": "Pause",
+            "replay": "Replay",
+            "previous": "Previous step",
+            "next": "Next step",
+            "offline": "Network disconnected"
+        },
+        "import": {
+            "step": "Import",
+            "heading": "Every sample, one click away",
+            "description": "Click the browser extension on a problem page and all of its sample tests are in the editor. It works with Codeforces, AtCoder, CSES and over 100 other judges.",
+            "link": "How the extension works"
+        },
+        "write": {
+            "step": "Write",
+            "heading": "Catch syntax errors as you type",
+            "description": "The real clangd runs right in your browser. It completes names from your actual types, and underlines a missing semicolon before you ever hit compile.",
+            "link": "How clangd got into the browser"
+        },
+        "compile": {
+            "step": "Compile",
+            "heading": "Compiled in the browser, too",
+            "description": "Clang runs on your own device, so there is no server queue to wait in. On a slower device, the server takes over automatically.",
+            "link": "Inside the in-browser compiler"
+        },
+        "test": {
+            "step": "Test",
+            "heading": "Find the bugs a compiler can’t",
+            "description": "Run every test case at once and compare wrong answers line by line. Here the sum outgrows an int in test 3; make it a long long, and everything passes.",
+            "link": "Try it yourself"
+        },
+        "local": {
+            "step": "On your device",
+            "heading": "None of it left your device",
+            "description": "Turn on privacy mode, and neither your code nor any usage data is sent anywhere. Disconnect, and it still compiles and runs. The compiler only has to be downloaded once, about 26 MB.",
+            "link": "What privacy mode does"
+        }
+    },
     "extension": {
-        "label": "extensions",
-        "heading1": "One click.",
-        "heading2": "All your test cases.",
-        "title": "Skip the copy-paste",
-        "description": "Import test cases directly from your browser with our extension. Support over 100 competitive programming platforms.",
-        "learnMore": "Learn More",
         "addToChrome": "Add to Chrome",
         "addToEdge": "Add to Edge",
-        "addToFirefox": "Add to Firefox",
-        "sourceCode": "Source Code",
-        "demoDialog": {
-            "title": "Received Test Case from Extension",
-            "description": "Test case of {{problem}} has been received. Would you like to overwrite or insert the new test cases?",
-            "cancel": "Cancel",
-            "overwrite": "Overwrite",
-            "insert": "Insert"
-        }
+        "addToFirefox": "Add to Firefox"
     },
     "stats": {
         "label": "stats",

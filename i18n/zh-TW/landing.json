@@ -11,10 +11,16 @@
     "hero": {
         "title": "新世代的",
         "title2": "線上 C++ 編譯器",
-        "description": "一個開源、輕量但強大的線上 C++ 編譯器，專為競賽程式設計而生",
+        "tagline": "專為競賽程式設計打造：{{import}}範例測資、邊{{write}}邊檢查、{{compile}}、{{test}}，{{local}}。",
+        "terms": {
+            "import": "匯入",
+            "write": "寫",
+            "compile": "編譯",
+            "test": "測試",
+            "local": "全在你的裝置上完成"
+        },
         "startCoding": "立即開啟",
-        "starOnGithub": "在 GitHub 上 Star",
-        "imageAlt": "C++ Here 線上編譯器以三筆測資執行 Hello World 程式"
+        "starOnGithub": "在 GitHub 上 Star"
     },
     "features": {
         "label": "功能",
@@ -63,24 +69,54 @@
         "openSourceDescription": "審查它、Fork 它、發布它。MIT 授權。",
         "starGithub": "在 GitHub 上 Star →"
     },
+    "story": {
+        "problem": {
+            "title": "累加和"
+        },
+        "controls": {
+            "label": "示範步驟",
+            "play": "播放",
+            "pause": "暫停",
+            "replay": "重播",
+            "previous": "上一段",
+            "next": "下一段",
+            "offline": "網路已中斷"
+        },
+        "import": {
+            "step": "匯入",
+            "heading": "範例測資，一鍵帶進來",
+            "description": "在題目頁按一下瀏覽器擴充功能，所有範例測資就會出現在編輯器裡。支援 Codeforces、AtCoder、CSES 等超過 100 個平台。",
+            "link": "擴充功能怎麼用"
+        },
+        "write": {
+            "step": "寫",
+            "heading": "邊寫，邊抓語法錯誤",
+            "description": "真正的 clangd 就跑在你的瀏覽器裡。它會照實際型別給出補全建議，少一個分號也會立刻畫出紅線，不用等到編譯才知道。",
+            "link": "clangd 怎麼搬進瀏覽器"
+        },
+        "compile": {
+            "step": "編譯",
+            "heading": "編譯，也在瀏覽器裡完成",
+            "description": "Clang 直接在你的裝置上執行，不用排隊等伺服器。裝置比較慢的時候，會自動改由伺服器編譯。",
+            "link": "瀏覽器內編譯器的原理"
+        },
+        "test": {
+            "step": "測試",
+            "heading": "編譯器看不出來的錯，測資抓得到",
+            "description": "一次跑完所有測資，答錯就逐行比對預期與實際輸出。這題的第 3 筆加總超出了 int 的範圍，改成 long long 就全部通過。",
+            "link": "自己試試看"
+        },
+        "local": {
+            "step": "全在本機",
+            "heading": "全程都沒離開你的裝置",
+            "description": "打開隱私模式，程式碼和使用紀錄都不會傳出去；斷開網路，也一樣能編譯和執行。編譯器只需要先下載一次，約 26 MB。",
+            "link": "隱私模式做了什麼"
+        }
+    },
     "extension": {
-        "label": "瀏覽器擴充",
-        "heading1": "一鍵匯入",
-        "heading2": "所有測資",
-        "title": "不再複製貼上",
-        "description": "透過我們的擴充功能，直接從瀏覽器匯入測資。支援超過 100 個競賽程式平台。",
-        "learnMore": "了解更多",
         "addToChrome": "加到 Chrome",
         "addToEdge": "加到 Edge",
-        "addToFirefox": "加到 Firefox",
-        "sourceCode": "原始碼",
-        "demoDialog": {
-            "title": "已收到來自擴充功能的測資",
-            "description": "{{problem}} 的測資已收到。你想要覆寫現有測資，還是插入新的測資？",
-            "cancel": "取消",
-            "overwrite": "覆寫",
-            "insert": "插入"
-        }
+        "addToFirefox": "加到 Firefox"
     },
     "stats": {
         "label": "數據",

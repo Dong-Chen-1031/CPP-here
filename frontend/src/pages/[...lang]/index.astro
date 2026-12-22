@@ -4,7 +4,7 @@ import "@/styles/landing.css";
 import Header from "@/components/landing/header.astro";
 import Hero from "@/components/landing/hero.astro";
 import Features from "@/components/landing/features.astro";
-import Extension from "@/components/landing/extension.astro";
+import Story from "@/components/landing/story.astro";
 import Stats from "@/components/landing/stats.astro";
 import CTA from "@/components/landing/CTA.astro";
 import Footer from "@/components/landing/footer.astro";
@@ -51,7 +51,6 @@ const alternates = [
 <Layout
     title={t.meta.title}
     description={t.meta.description}
-    font="quattro"
     {canonical}
     {alternates}
 >
@@ -89,18 +88,11 @@ const alternates = [
             "license": "https://github.com/Dong-Chen-1031/CPP-here/blob/main/LICENSE.txt"
         }
     </script>
-    <style>
-        html,
-        body {
-            overflow-x: hidden;
-            height: 100%;
-        }
-    </style>
     <div class="font-jetbrains tabular-nums tracking-tight">
         <Header lang={lang} t={t.header} />
         <Hero lang={lang} t={t.hero} />
+        <Story lang={lang} t={t.story} extension={t.extension} />
         <Features lang={lang} t={t.features} />
-        <Extension lang={lang} t={t.extension} />
         <Stats lang={lang} t={t.stats} />
         <Faq lang={lang} t={t.faq} />
         <CTA lang={lang} t={t.cta} />

@@ -1,0 +1,161 @@
+---
+import { ArrowRightIcon, PuzzleIcon } from "@lucide/astro";
+import {
+    SiFirefoxbrowser,
+    SiGooglechrome,
+} from "@icons-pack/react-simple-icons";
+import { SCENES, type SceneId } from "@/components/landing/story/scenes";
+import { DemoSlot, StoryStage } from "@/components/landing/story/StoryStage";
+import { getDemo } from "@/components/landing/story/recordings";
+import { buttonVariants } from "@/components/ui/button";
+import { postHref } from "@/lib/blog";
+import type { getTranslation } from "@/lib/langList";
+
+type Text = ReturnType<typeof getTranslation>;
+interface Props {
+    lang?: string;
+    t: Text["story"];
+    extension: Text["extension"];
+}
+
+const { lang, t, extension } = Astro.props;
+
+const stage = await getDemo(lang, "desktop", SCENES[0]);
+const slots = (film: string) =>
+    Promise.all(SCENES.map((id) => getDemo(lang, film, id)));
+const [wide, phone] = [await slots("desktop"), await slots("mobile")];
+const steps = Object.fromEntries(
+    SCENES.map((id) => [id, t[id].step]),
+) as Record<SceneId, string>;
+
+const links: Record<SceneId, string> = {
+    import: await postHref(lang, "browser-extension"),
+    write: await postHref(lang, "in-browser-clangd"),
+    compile: await postHref(lang, "in-browser-clang-and-privacy-mode"),
+    test: "/editor/",
+    local: await postHref(lang, "in-browser-clang-and-privacy-mode"),
+};
+---
+
+<link
+    rel="preload"
+    as="image"
+    href={phone[0].first}
+    media="(width < 48rem) and (prefers-reduced-motion: no-preference)"
+    fetchpriority="high"
+/>
+<link
+    rel="preload"
+    as="image"
+    href={stage.first}
+    media="(width >= 48rem) and (prefers-reduced-motion: no-preference)"
+    fetchpriority="high"
+/>
+
+{/* Inline, to run before the story is laid out. */}
+<script is:inline>
+    document.documentElement.dataset.story = "live";
+</script>
+
+<div class="relative" id="story">
+    <StoryStage
+        client:media="(width >= 64rem) and (prefers-reduced-motion: no-preference)"
+        demo={stage}
+        steps={steps}
+        controls={t.controls}
+    />
+    <div class="story-spacer" aria-hidden="true"></div>
+    {SCENES.map((id, i) => (
+        <section class="story-section" id={id}>
+            <div class="story-copy">
+                <p class="mb-4 text-xs tracking-[0.25em] text-muted-foreground uppercase">
+                    <span class="mr-1 tracking-widest">//</span>
+                    {i + 1}. {t[id].step}
+                </p>
+                <h2 class="text-3xl leading-[1.1] font-bold tracking-tighter text-balance">
+                    {t[id].heading}
+                </h2>
+                <p class="mt-4 text-muted-foreground">{t[id].description}</p>
+                <div class="mt-6 flex min-h-9 flex-wrap items-center gap-x-6 gap-y-4">
+                    {id === "import" && (
+                        <a
+                            href={links[id]}
+                            id="extension-install"
+                            class={buttonVariants({ size: "lg" })}
+                            hidden
+                        >
+                            <span
+                                data-extension-label="chrome"
+                                class="contents"
+                                hidden
+                            >
+                                <SiGooglechrome />
+                                {extension.addToChrome}
+                            </span>
+                            <span
+                                data-extension-label="edge"
+                                class="contents"
+                                hidden
+                            >
+                                <PuzzleIcon />
+                                {extension.addToEdge}
+                            </span>
+                            <span
+                                data-extension-label="firefox"
+                                class="contents"
+                                hidden
+                            >
+                                <SiFirefoxbrowser />
+                                {extension.addToFirefox}
+                            </span>
+                        </a>
+                    )}
+                    <a
+                        href={links[id]}
+                        class="group inline-flex items-center gap-1.5 text-sm underline-offset-4 hover:underline"
+                    >
+                        {t[id].link}
+                        <ArrowRightIcon class="size-4 transition-transform group-hover:translate-x-0.5" />
+                    </a>
+                </div>
+            </div>
+            <div class="story-slot">
+                <div class="mx-auto max-w-sm md:hidden">
+                    <DemoSlot
+                        client:visible={{ rootMargin: "400px 0px" }}
+                        scene={i}
+                        demo={phone[i]}
+                        controls={t.controls}
+                    />
+                </div>
+                <div class="hidden md:block">
+                    <DemoSlot
+                        client:visible={{ rootMargin: "400px 0px" }}
+                        scene={i}
+                        demo={wide[i]}
+                        controls={t.controls}
+                    />
+                </div>
+            </div>
+        </section>
+    ))}
+</div>
+
+<script>
+    import "./story/preload";
+    import { detectExtensionBrowser, extensionStoreUrl } from "@/lib/extension";
+
+    const link = document.getElementById("extension-install");
+    const browser = detectExtensionBrowser();
+    const store = extensionStoreUrl(browser);
+    if (link instanceof HTMLAnchorElement && browser && store) {
+        link.hidden = false;
+        link.href = store;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        for (const label of link.querySelectorAll<HTMLElement>(
+            "[data-extension-label]",
+        ))
+            label.hidden = label.dataset.extensionLabel !== browser;
+    }
+</script>

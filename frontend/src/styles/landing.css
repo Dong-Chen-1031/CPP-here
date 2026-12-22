@@ -1,5 +1,12 @@
+/* hidden would break sticky. */
 html {
-    overflow-x: hidden;
+    overflow-x: clip;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:has(#story) {
+        scroll-behavior: smooth;
+    }
 }
 
 /* FAQ answers stay mounted (so they are in the HTML), so they animate by grid
@@ -25,9 +32,117 @@ html {
     }
 }
 
-/* The headings' tight tracking and leading suit Latin display type. CJK glyphs
-   fill the whole em box, so they would touch and the lines nearly collide. */
+/* CJK glyphs fill the em box and would touch. */
 :is(:lang(zh), :lang(ja), :lang(ko)) :is(h1, h2, h3) {
     letter-spacing: normal;
     line-height: 1.25;
+}
+
+/* Without JS, with reduced motion and below 64rem, sections have their own windows. */
+.story-stage,
+.story-spacer {
+    display: none;
+}
+
+.story-section {
+    display: grid;
+    gap: 2rem;
+    max-width: 44rem;
+    margin-inline: auto;
+    padding: 4rem 1.5rem;
+    scroll-margin-top: 4rem;
+}
+/* One below the other, the window comes first: the hero's buttons are followed
+   by the editor then, as on wide screens, and not by more text. */
+@media (width < 64rem) {
+    .story-slot {
+        order: -1;
+    }
+    .story-section:first-of-type {
+        padding-top: 1rem;
+    }
+}
+
+.story-window {
+    --story-width: min(70rem, 100% - 10rem);
+    width: var(--story-width);
+    margin-left: calc(var(--story-width) / -2);
+}
+
+.demo {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: var(--background);
+    contain: layout paint;
+}
+
+.demo::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    border: 1px solid oklch(1 0 0 / 0.15);
+    border-radius: inherit;
+}
+
+.demo-replay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: scale(var(--scale));
+    transform-origin: 0 0;
+}
+
+.demo-replay > div {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+.story-stage .demo {
+    box-shadow:
+        0 -6px 30px oklch(1 0 0 / 0.12),
+        0 -8px 60px oklch(1 0 0 / 0.1);
+}
+
+@media (width >= 64rem) {
+    .story-section {
+        --row: min(100% - 6rem, 85rem);
+        grid-template-columns: clamp(18rem, var(--row) * 0.32, 26rem) minmax(
+                0,
+                1fr
+            );
+        gap: 4rem;
+        align-items: center;
+        width: var(--row);
+        max-width: none;
+        padding-inline: 0;
+    }
+}
+
+@media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+    [data-story="live"] {
+        .story-stage {
+            display: block;
+        }
+        .story-spacer {
+            display: block;
+            /* The window at its hero size, plus its controls. */
+            height: calc(min(70rem, 100vw - 10rem) * 800 / 1080 + 6rem);
+        }
+        .story-slot {
+            display: none;
+        }
+        .story-section {
+            min-height: 100svh;
+        }
+    }
+}
+
+/* Break only at punctuation. */
+.story-copy h2:is(:lang(zh), :lang(ja)),
+.hero-tagline:is(:lang(zh), :lang(ja)) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
 }
