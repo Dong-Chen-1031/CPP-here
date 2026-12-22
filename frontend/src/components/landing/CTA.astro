@@ -1,6 +1,7 @@
 ---
 import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { getPicture } from "@/components/landing/story/recordings";
+import { Image } from "astro:assets";
 import { PlayIcon } from "@lucide/astro";
 import { SiGithub } from "@icons-pack/react-simple-icons";
 import Hr from "@/components/landing/hr.astro";
@@ -11,68 +12,66 @@ interface Props {
     t?: Record<string, any>;
 }
 
-const { t } = Astro.props as Props;
+const { lang, t } = Astro.props as Props;
+const picture = getPicture(lang, "desktop-test");
 ---
 
 <section class="px-6 md:px-20 py-24 pb-40 w-full relative">
     <Hr />
-    <div class="relative border border-foreground/10 rounded-xl overflow-hidden px-4 md:px-8 py-20 flex flex-col items-center text-center">
+    <div class="relative grid overflow-hidden rounded-xl border border-foreground/10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div
             class="pointer-events-none absolute inset-0 -z-10
                 bg-[linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)]
-                bg-size-[61px_61px]
-                mask-[radial-gradient(ellipse_70%_100%_at_50%_50%,black_30%,transparent_100%)]"
+                bg-size-[64px_64px]
+                mask-[linear-gradient(to_bottom,black,transparent)]
+                md:mask-[linear-gradient(to_left,black,transparent_75%)]"
         ></div>
 
-        <div
-            class="pointer-events-none absolute inset-0 -z-10
-                bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,color-mix(in_srgb,var(--primary)_8%,transparent),transparent)]"
-        ></div>
-
-        <p class="text-xs uppercase tracking-[0.25em] text-muted-foreground mb-4">
-            <span class="mr-1 tracking-widest">//</span>
-            {t?.label}
-        </p>
-        <div class="w-full">
-            <h2
-                class="text-[min(3.5rem,6vw)] leading-[1.15] font-bold tracking-tighter text-balance align-top"
-                data-fit
-                data-fit-min="22"
-                data-fit-max="56"
-                data-fit-vw="8"
-            >
+        <div class="flex flex-col justify-center px-6 py-16 max-md:text-center md:pt-12 md:pb-10 md:items-start md:px-12 lg:py-24 xl:pl-16">
+            <p class="mb-4 text-xs tracking-[0.25em] text-muted-foreground uppercase">
+                <span class="mr-1 tracking-widest">//</span>
+                {t?.label}
+            </p>
+            <h2 class="text-[clamp(1.75rem,2.8vw,2.5rem)] leading-[1.15] font-bold tracking-tighter text-balance max-sm:[&:lang(en)]:text-2xl">
                 {t?.heading}
-                <span class="text-muted-foreground mt-0.5 md:mt-0 block">
-                    {t?.subheading}
-                </span>
+                <span class="block text-muted-foreground">{t?.subheading}</span>
             </h2>
+            <p class="mt-5 text-muted-foreground md:text-lg">
+                <span class="block text-balance">{t?.description1}</span>
+                <span class="block text-balance">{t?.description2}</span>
+            </p>
+            <div class="mt-9 flex justify-center gap-3 max-sm:flex-col sm:flex-wrap md:justify-start md:gap-4">
+                <a
+                    href="/editor/"
+                    id="cta-start-coding-btn"
+                    class={buttonVariants({ size: "xl" })}
+                >
+                    <PlayIcon class="size-4" />
+                    <p>{t?.startCoding}</p>
+                </a>
+                <a
+                    href={PUBLIC_GITHUB_LINK}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class={buttonVariants({ variant: "outline", size: "xl" })}
+                >
+                    <SiGithub className="size-4" />
+                    <p class="ml-1">{t?.starOnGithub}</p>
+                </a>
+            </div>
         </div>
-        <p class="text-muted-foreground mt-5 md:text-lg text-balance max-w-2xl">
-            {t?.description1}
-            <br />
-            {t?.description2}
-        </p>
-        <div class="flex items-center justify-center mt-10 gap-4 flex-wrap">
-            <a
-                href="/editor/"
-                id="cta-start-coding-btn"
-                class={cn(buttonVariants({ size: "xl" }), "w-44")}
-            >
-                <PlayIcon class="size-4" />
-                <p>{t?.startCoding}</p>
-            </a>
-            <a
-                href={PUBLIC_GITHUB_LINK}
-                target="_blank"
-                rel="noopener noreferrer"
-                class={cn(
-                    buttonVariants({ variant: "outline", size: "xl" }),
-                    "w-44",
-                )}
-            >
-                <SiGithub className="size-4" />
-                <p class="ml-1">{t?.starOnGithub}</p>
-            </a>
+
+        <div class="relative hidden h-104 pl-12 md:block lg:h-auto lg:max-h-none lg:pl-0">
+            <div class="overflow-hidden rounded-tl-xl border-t border-l border-foreground/15 bg-background p-2 max-lg:h-full lg:absolute lg:top-14 lg:min-h-full lg:right-0 lg:left-0 xl:left-4">
+                <Image
+                    src={picture}
+                    alt=""
+                    widths={[720, 1080, 1440]}
+                    sizes="(width >= 64rem) 50vw, 90vw"
+                    loading="lazy"
+                    class="h-auto w-full"
+                />
+            </div>
         </div>
     </div>
 </section>

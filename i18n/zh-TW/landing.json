@@ -5,6 +5,7 @@
     },
     "header": {
         "openEditor": "立即開啟",
+        "blog": "部落格",
         "github": "GitHub",
         "language": "語言"
     },
@@ -119,16 +120,14 @@
         "label": "數據",
         "heading": "真實數據",
         "subheading": "真實使用",
-        "compilations": "總編譯次數",
-        "compilationsDescription": "直接在瀏覽器中編譯並執行的 C++ 程式數量。",
-        "linesCompiled": "編譯總行數",
-        "lineCompiledDescription": "經由 WebAssembly 流程處理的 C++ 程式碼行數。",
-        "wasmCompiled": "總編譯大小",
-        "wasmCompiledDescription": "使用者提交並編譯的原始碼總大小。",
-        "totalTimeCompiled": "編譯總時長",
-        "totalTimeCompiledDescription": "所有使用者累計花費在編譯上的 CPU 時間。",
         "programsRun": "執行次數",
-        "programsRunDescription": "編譯好的程式被執行的總次數",
+        "programsRunDescription": "每跑一筆測資就算一次。",
+        "compilations": "總編譯次數",
+        "compilationsDescription": "在瀏覽器和伺服器上編譯過的程式。",
+        "linesCompiled": "編譯總行數",
+        "linesCompiledDescription": "編譯器讀過的 C++ 程式碼。",
+        "wasmCompiled": "總編譯大小",
+        "wasmCompiledDescription": "編譯出來的 WebAssembly。",
         "privacyNote": "因為隱私模式，數字可能不是最新資料。"
     },
     "posts": {

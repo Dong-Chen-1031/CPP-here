@@ -5,6 +5,7 @@
     },
     "header": {
         "openEditor": "Open Editor",
+        "blog": "Blog",
         "github": "GitHub",
         "language": "Language"
     },
@@ -119,16 +120,14 @@
         "label": "stats",
         "heading": "Real numbers.",
         "subheading": "Real usage.",
-        "compilations": "Compilations",
-        "compilationsDescription": "C++ programs compiled and executed directly in the browser.",
-        "linesCompiled": "Lines Compiled",
-        "lineCompiledDescription": "Lines of C++ code processed through the WebAssembly pipeline.",
-        "wasmCompiled": "Wasm Compiled",
-        "wasmCompiledDescription": "Total size of source code submitted and compiled by users.",
-        "totalTimeCompiled": "Total Time Compiled",
-        "totalTimeCompiledDescription": "Cumulative CPU time spent compiling across all users.",
         "programsRun": "Programs Run",
-        "programsRunDescription": "Times a compiled program was run, counting each test case.",
+        "programsRunDescription": "Every test case counts as one run.",
+        "compilations": "Compilations",
+        "compilationsDescription": "Programs compiled, in the browser and on the server.",
+        "linesCompiled": "Lines Compiled",
+        "linesCompiledDescription": "Lines of C++ that went through the compiler.",
+        "wasmCompiled": "Wasm Compiled",
+        "wasmCompiledDescription": "WebAssembly that came out of it.",
         "privacyNote": "Privacy mode is on, so these numbers may be out of date."
     },
     "posts": {

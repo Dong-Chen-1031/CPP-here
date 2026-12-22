@@ -2,9 +2,10 @@
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SiGithub } from "@icons-pack/react-simple-icons";
-import { CodeIcon } from "@lucide/astro";
+import { CodeIcon, NewspaperIcon } from "@lucide/astro";
 import { PUBLIC_GITHUB_LINK } from "astro:env/client";
 import { findLocale, LOCALES, localePath } from "@/lib/locales";
+import { blogPath } from "@/lib/blog";
 import { LanguageMenu } from "@/components/landing/languageMenu";
 
 interface Props {
@@ -27,22 +28,39 @@ const languages = LOCALES.map((l) => ({
 <header class="landing-bar w-full fixed top-0 h-16 py-4 px-5 border-b border-border flex items-center bg-background/50 backdrop-blur-md z-100">
     <a href={localePath(lang, "/")} class="flex items-center">
         <CodeIcon class="size-5 shrink-0" />
-        <p class="ml-2 font-bold text-md tracking-normal">C++ Here</p>
+        <p class="ml-2 font-bold text-md tracking-normal whitespace-nowrap max-[22rem]:sr-only">
+            C++ Here
+        </p>
     </a>
 
     <div class="flex-1"></div>
-    {/* <a
-            class="text-sm text-muted-foreground hover:text-primary/80 transition duration-300 hover:duration-150"
-            href="#features">Features</a
-            > */}
-    <!-- <div class="flex-1"></div> -->
-
+    <a
+        href={blogPath(lang)}
+        class={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "mr-3 hover:bg-primary/80 max-sm:hidden",
+        )}
+    >
+        <NewspaperIcon />
+        <p class="ml-1">{t?.blog}</p>
+    </a>
     <LanguageMenu
         client:load
         label={t?.language ?? ""}
         current={findLocale(lang).code}
         links={languages}
     />
+    <a
+        href={blogPath(lang)}
+        aria-label={t?.blog}
+        title={t?.blog}
+        class={cn(
+            buttonVariants({ variant: "outline", size: "icon-sm" }),
+            "mr-3 hover:bg-primary/80 max-[25rem]:mr-1.5 sm:hidden",
+        )}
+    >
+        <NewspaperIcon />
+    </a>
     <a
         href={PUBLIC_GITHUB_LINK}
         target="_blank"
@@ -55,7 +73,10 @@ const languages = LOCALES.map((l) => ({
         <SiGithub />
         <p class="ml-1 max-[25rem]:hidden">{t?.github}</p>
     </a>
-    <a href="/editor/" class={cn(buttonVariants({ size: "sm" }), "ml-3")}>
+    <a
+        href="/editor/"
+        class={cn(buttonVariants({ size: "sm" }), "ml-3 max-[25rem]:ml-1.5")}
+    >
         {t?.openEditor}
     </a>
 </header>
