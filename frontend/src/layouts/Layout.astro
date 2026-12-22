@@ -1,9 +1,11 @@
 ---
 import { Font } from "astro:assets";
+import { PUBLIC_OG_ORIGIN } from "astro:env/server";
 import "@/styles/global.css";
 import PostHog from "@/components/posthog.astro";
 import { cn, plainText } from "@/lib/utils";
 import { findLocale } from "@/lib/locales";
+import { getOgImage } from "@/lib/ogImage";
 import { PRIVACY_MODE_KEY } from "@/lib/privacy";
 
 interface Props {
@@ -27,9 +29,8 @@ const {
     title: rawTitle = "Online C++ Compiler for Competitive Programming | C++ Here",
     description:
         rawDescription = "Free, open-source online C++ compiler built for competitive programming. Compile C++ to WebAssembly and run test cases in your browser. No install, no login.",
-    ogImage = "/og-image.png",
-    ogImageAlt:
-        rawOgImageAlt = "C++ Here — next-generation online C++ editor for competitive programming",
+    ogImage,
+    ogImageAlt: rawOgImageAlt,
     ogType = "website",
     noindex = false,
     lang,
@@ -42,11 +43,9 @@ const {
 // Only ever in tags and previews, so without the joiners kept inside "C++".
 const title = plainText(rawTitle);
 const description = plainText(rawDescription);
-const ogImageAlt = plainText(rawOgImageAlt);
 
 const siteUrl = "https://cpp.doong.me";
 const canonicalURL = new URL(canonical ?? Astro.url.pathname, siteUrl).href;
-const ogImageURL = new URL(ogImage, siteUrl).href;
 
 // The locale lives in the route (`/zh-tw/...`), not in an Astro i18n config, so
 // derive it from the path instead of hardcoding "en" on every page. Pages whose
@@ -54,6 +53,9 @@ const ogImageURL = new URL(ogImage, siteUrl).href;
 const localeSegment =
     Astro.url.pathname.split("/").filter(Boolean)[0]?.toLowerCase() ?? "";
 const htmlLang = lang ?? findLocale(localeSegment).code;
+const localeImage = getOgImage(htmlLang);
+const ogImageURL = new URL(ogImage ?? localeImage.src, PUBLIC_OG_ORIGIN).href;
+const ogImageAlt = plainText(rawOgImageAlt ?? localeImage.alt);
 const ogLocale = htmlLang === "en" ? "en_US" : htmlLang.replace("-", "_");
 ---
 

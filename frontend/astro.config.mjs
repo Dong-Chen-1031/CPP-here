@@ -199,6 +199,13 @@ export default defineConfig({
                 url: true,
                 default: "https://github.com/Dong-Chen-1031/CPP-here",
             }),
+            PUBLIC_OG_ORIGIN: envField.string({
+                context: "server",
+                access: "public",
+                optional: true,
+                url: true,
+                default: "https://cpp.doong.me",
+            }),
             PUBLIC_POSTHOG_PROJECT_TOKEN: envField.string({
                 context: "client",
                 access: "public",
