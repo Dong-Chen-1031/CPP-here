@@ -4,7 +4,7 @@ import type { Rect } from "@codemirror/view";
 import { EditorView } from "@codemirror/view";
 
 const MONO =
-    'var(--font-jetbrains-mono), "Consolas", "Liberation Mono", ui-monospace, monospace';
+    'var(--font-jetbrains-mono), "Consolas", "Liberation Mono", ui-monospace, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", monospace';
 
 const surface = {
     backgroundColor: "var(--popover)",

@@ -10,6 +10,9 @@ frontend/.astro/
 frontend/.wrangler/
 frontend/worker-configuration.d.ts
 
+# Recorded by frontend/scripts/record-demo.mjs
+frontend/src/assets/demo/
+
 # Lockfiles
 *.lock
 package-lock.json
