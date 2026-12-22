@@ -285,18 +285,17 @@ To build with a file elsewhere, set `CLANGD_WASM` to its path in the shell (not
 in `.env`, which not every script reads); nothing is downloaded then.
 `npm run deploy` only downloads one built on main (`--main`).
 
-Deploys (`.github/workflows/deploy-frontend.yml`) wait for the `clangd.wasm`
+Deploys (`.github/workflows/ci.yml`) wait for the `clangd.wasm`
 that `clangd-wasm.yml` built from the same `build.sh` and `clangd-wasi.patch`
 and tested, and never take an older one. There is one already
 (`tested-clangd-wasm-<hash>` in the branch's or main's cache), or another
 branch built it and it is tested again (its artifact `clangd-wasm-<hash>`,
 kept 90 days; minutes), or it is built (hours). So change those two files on
 a branch: main then only tests that branch's build again. When only the
-editor's code around clangd changed, the tests run again: a preview does not
-wait for them, production does. Production also waits for the CI and Browser
-Compiler Regression runs of the same push
-(`.github/scripts/wait-for-workflows.sh`), and does not deploy if one failed;
-`npm run deploy` from your own machine waits for nothing.
+editor's code around clangd changed, the tests run again, and deploys wait for
+them too. Production also waits for the other checks of the same run, and does
+not deploy if one failed; `npm run deploy` from your own machine waits for
+nothing.
 
 clangd is built for WASI as a single-threaded "reactor": each LSP message is
 one call into the module (`clangd_handle`), which returns what clangd sends
@@ -468,9 +467,8 @@ times each first build (default 3).
 CI (`.github/workflows/browser-compiler.yml`) runs `pch-rule.mjs`, the
 regression cases (also with `INCLUDES_PCH=1`) and `warmup.mjs` when the
 compiler, its toolchain inputs or the cases change, with `public/toolchain/`
-cached by toolchain id. The deploy workflow
-(`.github/workflows/deploy-frontend.yml`) uses the same cache key, so a deploy
-only builds the toolchain when it changed.
+cached by toolchain id. The site's build (`.github/workflows/build-site.yml`)
+uses the same cache, so it only builds the toolchain when it changed.
 
 Verified in headless Chromium:
 

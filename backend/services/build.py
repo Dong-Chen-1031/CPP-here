@@ -85,7 +85,7 @@ class ContainerPool:
             container = await self.docker.containers.create(config=config, name=name)
         except DockerError as e:
             # The image isn't there: the startup pull failed, e.g. because this
-            # backend was deployed before builder-docker.yml pushed the tag it
+            # backend was deployed before CI pushed the builder tag it
             # pins. Pull now rather than fail every build until a restart.
             if e.status != 404:
                 raise

@@ -1,23 +1,97 @@
 name: CI
 
+# The one pipeline: checks what a push changed, then deploys a preview, or the
+# site and the images on main. Merging needs only the last job, "All checks".
 on:
     push:
         branches:
-            - main
+            - "**"
+    # For forks. A branch here is checked by its pushes.
     pull_request:
     workflow_dispatch:
 
 permissions:
     contents: read
 
+# One run at a time on main. A waiting run gives way to a newer one, which
+# covers its changes too (changed-areas.sh).
 concurrency:
-    group: ci-${{ github.event.pull_request.number || github.run_id }}
-    cancel-in-progress: true
+    group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+    cancel-in-progress: false
 
 jobs:
-    backend:
-        name: Backend lint, type check & import smoke test
+    # Every other job needs this one, so they are all skipped along with it:
+    # for pull requests from here, and in the private repository on main (a
+    # copy of the public one) and on Dependabot's branches.
+    changes:
+        name: Changed areas
+        if: >-
+            (github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name != github.repository) ||
+            (github.event_name != 'pull_request' &&
+            (github.repository == 'Dong-Chen-1031/CPP-here' ||
+            (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/dependabot/'))))
         runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            actions: read
+            contents: read
+        outputs:
+            backend: ${{ steps.areas.outputs.backend }}
+            builder: ${{ steps.areas.outputs.builder }}
+            extension: ${{ steps.areas.outputs.extension }}
+            frontend: ${{ steps.areas.outputs.frontend }}
+            compiler: ${{ steps.areas.outputs.compiler }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+                  filter: blob:none
+
+            - name: Changed areas
+              id: areas
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              # pipefail: a failing script fails the step despite the tee.
+              shell: bash
+              run: .github/scripts/changed-areas.sh | tee -a "$GITHUB_OUTPUT"
+
+    builder-pin:
+        name: Builder image pin
+        needs: changes
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            # The builder image is tagged with the tree hash of builder/docker,
+            # so a change to it must update the pin in the same commit, or the
+            # backend would keep running the old one
+            - name: Check pins
+              run: |
+                  expected="ghcr.io/dong-chen-1031/safe-cpp2wasm:tree-$(git rev-parse --short=12 HEAD:builder/docker)"
+                  status=0
+                  # The image actually used: BUILDER_IMAGE = "..." in build.py,
+                  # `image:` in the compose files. Compared whole, so a longer
+                  # hash or a matching comment next to a stale pin doesn't pass.
+                  for file in backend/services/build.py docker/docker-compose.yml docker/backend/docker-compose.yml; do
+                      pins=$(grep -E '^[[:space:]]*(BUILDER_IMAGE[[:space:]]*=|image:)' "$file" |
+                          grep -oE '[^"[:space:]]*safe-cpp2wasm[^"[:space:]]*' || true)
+                      if [ "$pins" != "$expected" ]; then
+                          echo "::error file=$file::builder image pin is not $expected (found: ${pins:-none}); run npm run pin-builder"
+                          status=1
+                      fi
+                  done
+                  exit $status
+
+    backend:
+        name: Backend
+        needs: changes
+        if: needs.changes.outputs.backend == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
         steps:
             - name: Checkout
               uses: actions/checkout@v4
@@ -56,73 +130,42 @@ jobs:
                   mkdir -p cache logs
                   python -c "import main"
 
-    builder-pin:
-        name: Builder image pin matches builder/docker
-        runs-on: ubuntu-latest
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v4
-
-            # The builder image is tagged with the tree hash of builder/docker
-            # (builder-docker.yml), so a change to the image must update the pin
-            # in the same commit, or the backend would keep running the old one
-            - name: Check pins
-              run: |
-                  expected="ghcr.io/dong-chen-1031/safe-cpp2wasm:tree-$(git rev-parse --short=12 HEAD:builder/docker)"
-                  status=0
-                  # The image actually used: BUILDER_IMAGE = "..." in build.py,
-                  # `image:` in the compose files. Compared whole, so a longer
-                  # hash or a matching comment next to a stale pin doesn't pass.
-                  for file in backend/services/build.py docker/docker-compose.yml docker/backend/docker-compose.yml; do
-                      pins=$(grep -E '^[[:space:]]*(BUILDER_IMAGE[[:space:]]*=|image:)' "$file" |
-                          grep -oE '[^"[:space:]]*safe-cpp2wasm[^"[:space:]]*' || true)
-                      if [ "$pins" != "$expected" ]; then
-                          echo "::error file=$file::builder image pin is not $expected (found: ${pins:-none}); run npm run pin-builder"
-                          status=1
-                      fi
-                  done
-                  exit $status
-
     frontend:
-        name: Frontend format & type check
+        name: Frontend
+        needs: changes
+        if: needs.changes.outputs.frontend == 'true'
         runs-on: ubuntu-latest
+        timeout-minutes: 15
         steps:
             - name: Checkout
               uses: actions/checkout@v4
 
-            - name: Set up Bun
-              uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version: latest
-
-            - name: Install dependencies
-              run: bun install --frozen-lockfile
+            - name: Set up
+              uses: ./.github/actions/setup
 
             - name: Format check
               run: bun run format:check
 
+            # `wrangler types` generates worker-configuration.d.ts, which is
+            # not committed.
             - name: Type check
               working-directory: frontend
-              # `wrangler types` first, same as the build script: it generates
-              # worker-configuration.d.ts, which is not committed.
               run: |
                   bunx wrangler types
                   bunx astro check
 
     extension:
-        name: Extension lint & build
+        name: Extension
+        needs: changes
+        if: needs.changes.outputs.extension == 'true'
         runs-on: ubuntu-latest
+        timeout-minutes: 15
         steps:
             - name: Checkout
               uses: actions/checkout@v4
 
-            - name: Set up Bun
-              uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version: latest
-
-            - name: Install dependencies
-              run: bun install --frozen-lockfile
+            - name: Set up
+              uses: ./.github/actions/setup
 
             # eslint, prettier, tsc, and web-ext lint on the Firefox build
             - name: Lint
@@ -133,3 +176,155 @@ jobs:
             - name: Build
               working-directory: extensions
               run: bun run build:chrome
+
+    compiler:
+        name: Browser compiler
+        needs: changes
+        if: needs.changes.outputs.compiler == 'true'
+        uses: ./.github/workflows/browser-compiler.yml
+        concurrency:
+            group: compiler-${{ github.ref }}
+            cancel-in-progress: true
+
+    clangd:
+        name: clangd
+        needs: changes
+        if: needs.changes.outputs.frontend == 'true'
+        uses: ./.github/workflows/clangd-wasm.yml
+        with:
+            ready: true
+        permissions:
+            actions: read
+            contents: read
+        # Never cancelled: a build takes hours, and the next run reuses it.
+        concurrency:
+            group: clangd-${{ github.ref }}
+            cancel-in-progress: false
+
+    builder-image:
+        name: Builder image
+        needs: changes
+        if: needs.changes.outputs.builder == 'true'
+        uses: ./.github/workflows/docker-image.yml
+        with:
+            name: builder
+            image: safe-cpp2wasm
+            context: builder/docker
+            file: builder/docker/Dockerfile
+            test: builder/test/regression/run.sh
+            tree-tag: true
+        permissions:
+            contents: read
+            packages: write
+        concurrency:
+            group: builder-image-${{ github.ref }}
+            cancel-in-progress: true
+
+    # After the builder image: this one pins it.
+    backend-image:
+        name: Backend image
+        needs: [changes, builder-image]
+        if: >-
+            !cancelled() && needs.changes.outputs.backend == 'true' &&
+            needs.builder-image.result != 'failure' && needs.builder-image.result != 'cancelled'
+        uses: ./.github/workflows/docker-image.yml
+        with:
+            name: backend
+            image: cpp-here/backend
+            file: docker/backend/Dockerfile
+        permissions:
+            contents: read
+            packages: write
+        concurrency:
+            group: backend-image-${{ github.ref }}
+            cancel-in-progress: true
+
+    frontend-image:
+        name: Frontend image
+        needs: changes
+        if: needs.changes.outputs.frontend == 'true'
+        uses: ./.github/workflows/docker-image.yml
+        with:
+            name: frontend
+            image: cpp-here/frontend
+            file: docker/frontend/Dockerfile
+            test: frontend/test/docker-smoke.sh
+        permissions:
+            contents: read
+            packages: write
+        concurrency:
+            group: frontend-image-${{ github.ref }}
+            cancel-in-progress: true
+
+    site:
+        name: Site
+        needs: [changes, clangd]
+        if: >-
+            !cancelled() && needs.changes.outputs.frontend == 'true' &&
+            needs.clangd.result != 'failure' && needs.clangd.result != 'cancelled'
+        uses: ./.github/workflows/build-site.yml
+        secrets: inherit
+        concurrency:
+            group: site-${{ github.ref }}
+            cancel-in-progress: true
+
+    preview:
+        name: Preview
+        needs: site
+        if: >-
+            !cancelled() && needs.site.result == 'success' && vars.CLOUDFLARE_ACCOUNT_ID != '' &&
+            github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
+        uses: ./.github/workflows/deploy-site.yml
+        secrets: inherit
+        permissions:
+            contents: read
+            pull-requests: write
+        concurrency:
+            group: preview-${{ github.ref }}
+            cancel-in-progress: true
+
+    production:
+        name: Production
+        needs:
+            [builder-pin, backend, frontend, extension, compiler, clangd, site]
+        if: >-
+            !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+            needs.site.result == 'success' && vars.CLOUDFLARE_ACCOUNT_ID != '' &&
+            github.ref == 'refs/heads/main'
+        uses: ./.github/workflows/deploy-site.yml
+        with:
+            production: true
+        secrets: inherit
+        permissions:
+            contents: read
+            pull-requests: write
+
+    # The check that main requires. always(): GitHub counts a skipped job as
+    # passed. The other name keeps the run that a pull request from here starts,
+    # where everything is skipped, from passing for the push's.
+    all-checks:
+        name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'Checked by the push' || 'All checks' }}
+        needs:
+            - changes
+            - builder-pin
+            - backend
+            - frontend
+            - extension
+            - compiler
+            - clangd
+            - builder-image
+            - backend-image
+            - frontend-image
+            - site
+            - preview
+            - production
+        if: always()
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Every job passed or was not needed
+              env:
+                  NEEDS: ${{ toJSON(needs) }}
+              run: |
+                  jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+                  jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null

@@ -28,7 +28,7 @@ while read -r id run name; do
     if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --argjson main "$main" '
         .repository.id == .head_repository.id
         and (.event == "push" or .event == "workflow_dispatch")
-        and (.path | IN(".github/workflows/clangd-wasm.yml", ".github/workflows/deploy-frontend.yml"))
+        and (.path | IN(".github/workflows/ci.yml", ".github/workflows/clangd-wasm.yml", ".github/workflows/deploy-frontend.yml"))
         and .actor.login != "dependabot[bot]"
         and (($main | not) or .head_branch == "main")' >/dev/null &&
         # --tested: the editor job passed.
@@ -37,5 +37,5 @@ while read -r id run name; do
         echo "$id $name"
         exit 0
     fi
-    echo "Skipped $name ($id): run $run is not clangd-wasm.yml pushed or started by hand in this repository$([ "$main" = true ] && echo ", on main")$([ "$tested" = true ] && echo ", with passing tests")." >&2
+    echo "Skipped $name ($id): run $run is not ci.yml or clangd-wasm.yml pushed or started by hand in this repository$([ "$main" = true ] && echo ", on main")$([ "$tested" = true ] && echo ", with passing tests")." >&2
 done <<<"$candidates"

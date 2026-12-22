@@ -17,7 +17,7 @@ pip install cmake   # CMake 3.31 or later
 The source is the same LLVM as the site's compiler (`@yowasp/clang`
 21.1.4-3), plus `clangd-wasi.patch`.
 
-You rarely need to build it yourself: the `clangd.wasm` workflow
+You rarely need to build it yourself: CI
 (`.github/workflows/clangd-wasm.yml`) builds and tests it whenever
 `build.sh` or the patch changes, and deploys wait for its output. See
 `frontend/LOCAL-COMPILER.md`, "clangd".
