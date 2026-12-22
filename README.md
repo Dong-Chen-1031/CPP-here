@@ -8,36 +8,68 @@ C++ Here is a next-generation in-browser (online) C++ editor built for competiti
 > [!TIP]
 > Try it now: https://cpp.doong.me
 
-![Screenshot](screenshot/image.png)
+![The editor after running three test cases, all passed](frontend/src/assets/demo/en/desktop-test.jpg)
 
 ## Features
 
-- **Error Highlighting**
-- **Built-in Test Case Support**
-- **Automatic Code Formatting**
-- **Internationalization and Localization (i18n)**
-- **Auto-completion**
-- **Responsive Design (RWD)**
-- **Online Compilation and Instant Execution**
-- **Simple but Powerful Editor**
-- **Smart Compilation Cache**
-- **One-click Test Data Import**
-- **Open Source and Free**
+### Import
+
+- **One-click test import**: the [browser extension](https://cpp.doong.me/en/blog/browser-extension/) for Chrome, Edge, and Firefox brings in the sample tests from 100+ sites, including Codeforces, AtCoder, and CSES.
+
+### Write
+
+- **A real language server**: [clangd runs in your browser](https://cpp.doong.me/en/blog/in-browser-clangd/), with live errors, completion, hover, and go to definition.
+- **Automatic formatting**: clang-format with seven styles, on `Shift + Alt + F`.
+- **C++98, C++14, C++17, C++20, and C++23**, with `<bits/stdc++.h>` precompiled for each.
+
+### Compile
+
+- **Compiles in your browser**: [Clang itself runs on your device](https://cpp.doong.me/en/blog/in-browser-clang-and-privacy-mode/). On slower devices, the server compiles instead.
+- **Fast rebuilds**: headers are compiled once and kept. Hello World with `<iostream>` went from 1467 ms to 101 ms (Chromium on 4 cores, C++17, after warming up).
+
+### Test
+
+- **Runs every test case at once** and compares wrong answers with the expected output line by line.
+- **Clear verdicts** for time limit, memory limit, and runtime errors.
+
+### On your device
+
+- **Works offline** once the compiler has been downloaded (about 26 MB).
+- **[Privacy Mode](https://cpp.doong.me/en/blog/in-browser-clang-and-privacy-mode/)**: nothing leaves your device, and a Content Security Policy enforces it.
+- **Phones, tablets, and computers**: the layout adapts to the screen, and there is nothing to install.
+
+### And also
+
+- **One-link sharing** of code, test cases, input, and output.
+- **English and Traditional Chinese**, with translations open to everyone on [Crowdin](https://crowdin.com/project/cpp-here).
+- **Open source and free**, with no ads and no account.
 
 ## Tech Stack & Dependencies
 
-- **Frontend**: Astro, Bun, Motion, React, Shadcn, Tailwind CSS, TypeScript, axios, cloudflare turnstile, codemirror, i18next, Jotai Atom, lucide
+- **Frontend**: Astro, Bun, Motion, React, Shadcn, Tailwind CSS, TypeScript, cloudflare turnstile, codemirror, i18next, Jotai Atom, lucide
+- **In the browser**: Clang, clangd, and clang-format, all compiled to WebAssembly
 - **Browser Extension**: Bun, TypeScript, esbuild, web-ext
 - **Backend**: FastAPI, PyJWT, PyTurnstile, Python, SQLAlchemy, Uvicorn, aiodocker, aiofiles, aiosqlite, apscheduler, [safe-cpp2wasm](builder/)
 
-## Principles and Advantages
+## How It Works
 
-The main difference between C++ Here and other online C++ editors is that we use [safe-cpp2wasm](builder/) to compile C++ files into WebAssembly and execute them directly in the frontend. The advantages of this approach are:
+C++ Here compiles C++ to WebAssembly and always runs the result in your browser. There are two ways to compile:
 
-1. **Fast**: Since the compiled WebAssembly modules can run directly in the browser, there is no need to rely on the backend for execution every time, significantly improving execution speed.
-2. **Secure**: WebAssembly runs in the browser and features sandbox isolation, which effectively prevents malicious code from threatening the system.
-3. **Concurrent**: Executing WebAssembly modules on the frontend can leverage the browser's multi-threading capabilities for more efficient concurrent execution, which is particularly suitable for handling numerous test cases in competitive programming.
-4. **Unlimited**: Because the execution happens on the frontend, users are not constrained by backend computing resources. They can freely write and test code without worrying about overloading the server.
+|                | In the browser                                                    | On the server                                                        |
+| -------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Compiler       | Clang, itself compiled to WebAssembly                             | [safe-cpp2wasm](builder/), in a single-use container with no network |
+| Used by        | Devices with 4+ cores and 4+ GB of memory, once it has downloaded | Slower devices, or while the compiler is downloading                 |
+| Your code      | Never leaves the device                                           | Is sent to the server to be compiled                                 |
+| Works offline  | Yes                                                               | No                                                                   |
+| C++ exceptions | Not supported                                                     | Supported                                                            |
+
+That is the default, "Auto". You can always choose one in the settings.
+
+Running in the browser has three advantages:
+
+1. **Fast**: there is no queue for a shared server, and test cases run in parallel in Web Workers.
+2. **Secure**: programs run in the WebAssembly sandbox and can't touch your files or system.
+3. **Private**: your input and output stay on your device.
 
 ## Local Development
 
@@ -127,6 +159,19 @@ bun run dev
 npm run dev
 ```
 
+### Landing Page Demos
+
+The demos on the landing page are recordings of the real editor, replayed as DOM, not videos. After changing how the editor looks, record them again:
+
+```shell
+cd frontend
+PUBLIC_SHARE=true PUBLIC_S3_BUCKET_URL=http://localhost:4321/shared PRIVATE_JWT_SECRET=anything bun run build
+bunx astro preview --port 4321               # keep it running
+node scripts/record-demo.mjs http://localhost:4321  # in another terminal
+```
+
+This needs [Playwright](https://playwright.dev) with Chromium. What happens in each demo is in `frontend/scripts/demo/`.
+
 ### Code Formatting
 
 `bun install` / `npm install` sets up a Git pre-commit hook (Husky + lint-staged) that formats
@@ -214,4 +259,4 @@ Any contributions are greatly appreciated. If you have suggestions for improveme
 
 ## License
 
-This project is licensed under the [MIT LICENSE](LICENSE).
+This project is licensed under the [MIT LICENSE](LICENSE.txt).

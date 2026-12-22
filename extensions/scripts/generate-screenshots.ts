@@ -147,8 +147,8 @@ const editorShots = {
   // Slide 1 puts the editor next to a problem page, so it is a narrow window. Its right column is
   // widened to what it is in a full-size window, so the test case names still fit.
   imported: { viewport: { width: 820, height: 760 }, displayWidth: 680, sideWidth: 388, run: false },
-  // Slide 2 is a full-size editor after running every test case
-  ran: { viewport: { width: 1280, height: 760 }, displayWidth: 1008, run: true },
+  // Slide 2 is a full-size editor after running every test case. The panels' titles fit at this width.
+  ran: { viewport: { width: 1280, height: 760 }, displayWidth: 1008, sideWidth: 440, run: true },
 } satisfies Record<string, EditorShot>;
 
 type EditorShotName = keyof typeof editorShots;
@@ -242,7 +242,8 @@ async function openEditor(
   // network stack, since intercepting requests turns off the cache and made runs stall now and then.
   const devtools = await page.createCDPSession();
   await devtools.send('Network.enable');
-  await devtools.send('Network.setBlockedURLs', { urls: ['*posthog-js*'] });
+  // Turnstile's error would be in the picture.
+  await devtools.send('Network.setBlockedURLs', { urls: ['*posthog-js*', '*challenges.cloudflare.com*'] });
 
   const code = fs.readFileSync(path.join(screenshotsDir, 'solution.cpp'), 'utf8');
   await page.evaluateOnNewDocument(

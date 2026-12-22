@@ -5,55 +5,71 @@ C++ Here 是一個新世代的線上 C++ 編輯器，專為競程而生。不但
 > [!TIP]
 > 立即體驗: https://cpp.doong.me
 
-![Screenshot](screenshot/image.png)
+![編輯器跑完三筆測資，全部通過](frontend/src/assets/demo/zh-TW/desktop-test.jpg)
 
 > [!NOTE]
 > This readme also has a [English version](README.md).
 
 ## 功能亮點
 
-- **錯誤高亮提示**
-  > 在程式發生錯誤時，編輯器會自動對錯誤進行分析，並在對應的行高亮提示錯誤，並提供充分的錯誤訊息，讓使用者一眼就能看出錯誤的原因並快速進行修復。
-- **內建測資支援**
-  > 透過內建的測資系統，支援輸入測資並一鍵執行所有測資，所有的測資會在瀏覽器 worker 內被並行執行，並透過清楚的顏色標示讓使用者一眼看出測資執行結果，不再需要重複的手動貼上測資。
-- **自動程式碼格式化（Formatting）**
-  > 透過整合 Clang-format WASM，可以一鍵格式化程式碼，並提供多種風格可供選擇。
-- **本地化與在地化 (i18n)**
-  > 目前已支援英文和繁體中文，會根據瀏覽器語言自動切換。已規劃支援更多語言，也歡迎在 [Crowdin](https://crowdin.com/project/cpp-here)上協助我們進行翻譯。
-- **自動補全**
-  > 對 C++ 語法進行自動補全，已針對競程進行優化。
-- **響應式設計（RWD）**
-  > 良好的響應式設計讓手機及電腦都可以輕鬆地使用 C++ Here。
+### 匯入
 
-- **線上編譯與即時執行**
-  > 將 C++ 程式碼編譯成 WebAssembly 模組，直接在前端執行，無任和資源限制，且無需每次測試都進行後端編譯，大幅提升執行速度。
+- **一鍵匯入測資**：透過 Chrome、Edge、Firefox 的[瀏覽器擴充功能](https://cpp.doong.me/zh-tw/blog/browser-extension/)，從 Codeforces、AtCoder、CSES 等超過 100 個平台匯入範例測資。
 
-- **簡潔但強大的編輯器**
-  > 前端使用了簡潔的介面，但功能完整，採用 Astro 框架結合 React 元件打造，確保極致的頁面載入速度與順暢的互動體驗。
+### 寫
 
-- **智慧編譯快取 (Catch)**
-  > 後端實作了編譯結果快取功能。當使用者提交與過去相同的程式碼時，系統會自動比對雜湊值並直接返回快取的執行結果，大幅減少重複編譯的時間與伺服器運算負載。
+- **真正的語言伺服器**：[clangd 直接在瀏覽器裡執行](https://cpp.doong.me/zh-tw/blog/in-browser-clangd/)，提供即時錯誤、自動補全、懸停說明和跳到定義。
+- **自動格式化**：內建 clang-format，有 7 種風格可選，按 `Shift + Alt + F` 就能排好。
+- **支援 C++98、C++14、C++17、C++20、C++23**，每個版本都預先編譯好 `<bits/stdc++.h>`。
 
-- **一鍵匯入測資**
-  > 透過瀏覽器插件一鍵匯入競賽平台的測試資料，支援超過 100 個主流競賽平台。
+### 編譯
 
-- **開源及免費**
-  > C++ Here 的原始碼完全開放，歡迎社群參與貢獻，讓這個專案持續成長與改進。且完全免費的線上 C++ 編輯與執行服務，能讓每個人都能輕鬆學習與使用 C++。
+- **在瀏覽器內編譯**：[Clang 直接在你的裝置上執行](https://cpp.doong.me/zh-tw/blog/in-browser-clang-and-privacy-mode/)，比較慢的裝置則改由伺服器編譯。
+- **再次編譯很快**：標頭檔只編譯一次就存起來。使用 `<iostream>` 的 Hello World 從 1467 毫秒縮短到 101 毫秒（4 核心 Chromium、C++17、暖機之後）。
+
+### 測試
+
+- **一次跑完所有測資**，答錯時逐行比對預期與實際輸出。
+- **清楚說明原因**：超時、記憶體超限、執行錯誤都有明確提示。
+
+### 全在你的裝置上
+
+- **離線可用**：編譯器下載一次（約 26 MB）之後，斷網也能編譯和執行。
+- **[隱私模式](https://cpp.doong.me/zh-tw/blog/in-browser-clang-and-privacy-mode/)**：資料不會離開你的裝置，並由 CSP（Content Security Policy）強制執行。
+- **手機、平板、電腦都能用**：版面會配合螢幕調整，什麼都不用安裝。
+
+### 還有這些
+
+- **一個連結全部分享**：包含程式碼、測資、輸入和輸出。
+- **英文與繁體中文介面**，歡迎到 [Crowdin](https://crowdin.com/project/cpp-here) 協助翻譯。
+- **開源、免費**，沒有廣告，也不用帳號。
 
 ## 技術棧&依賴套件
 
-- **前端**: Astro, Bun, Motion, React, Shadcn, Tailwind CSS, TypeScript, axios, cloudflare turnstile, codemirror, i18next, Jotai Atom, lucide
+- **前端**: Astro, Bun, Motion, React, Shadcn, Tailwind CSS, TypeScript, cloudflare turnstile, codemirror, i18next, Jotai Atom, lucide
+- **在瀏覽器裡執行**: Clang、clangd、clang-format（皆編譯成 WebAssembly）
 - **瀏覽器擴充**: Bun, TypeScript, esbuild, web-ext
 - **後端**: FastAPI, PyJWT, PyTurnstile, Python, SQLAlchemy, Uvicorn, aiodocker, aiofiles, aiosqlite, apscheduler, [safe-cpp2wasm](builder/)
 
-## 原理及優勢
+## 運作原理
 
-C++ Here 與其他線上 C++ 編輯器的最大不同在於我們使用 [safe-cpp2wasm](builder/) 將 C++ 檔案編譯成 WebAssembly，並在前端直接執行。這種方式的優勢在於：
+C++ Here 會把 C++ 編譯成 WebAssembly，而且一律在你的瀏覽器裡執行。編譯則有兩種方式：
 
-1. 快速：由於編譯後的 WebAssembly 模組可以直接在瀏覽器中執行，無需每次測試都進行後端編譯，極大地提升了執行速度。
-2. 安全：WebAssembly 在瀏覽器中運行，具有沙箱隔離特性，可以有效防止惡意程式碼對系統造成威脅。
-3. 並發：前端執行 WebAssembly 模組可以利用瀏覽器的多線程能力，實現更高效的並發執行，特別適合競賽程式設計中的大量測試案例。
-4. 無限制：由於執行在前端，使用者不受後端資源限制，可以自由地編寫和測試程式碼，而不必擔心伺服器的負載問題。
+|            | 在瀏覽器內                                   | 在伺服器上                                                 |
+| ---------- | -------------------------------------------- | ---------------------------------------------------------- |
+| 編譯器     | 編譯成 WebAssembly 的 Clang                  | [safe-cpp2wasm](builder/)，在一次性且無法連網的容器中執行 |
+| 什麼時候用 | 4 核心、4 GB 記憶體以上的裝置，且已下載完成 | 比較慢的裝置，或編譯器還在下載時                           |
+| 你的程式碼 | 不會離開裝置                                 | 會傳到伺服器編譯                                           |
+| 離線可用   | 可以                                         | 不行                                                       |
+| C++ 例外   | 不支援                                       | 支援                                                       |
+
+以上是預設的「自動」模式，你也可以在設定中指定其中一種。
+
+在瀏覽器裡執行有三個優勢：
+
+1. **快速**：不用排隊等共用伺服器，測資也會在 Web Worker 中並行執行。
+2. **安全**：程式在 WebAssembly 沙盒中執行，無法存取你的檔案或系統。
+3. **隱私**：輸入和輸出都留在你的裝置上。
 
 ## 本地開發
 
@@ -130,6 +146,16 @@ bun run dev
 # 或
 npm run dev
 ```
+
+### 首頁的示範動畫
+首頁上的示範是真正的編輯器錄下來的，以 DOM 重播，不是影片。編輯器外觀有改動時，重新錄一次即可：
+```shell
+cd frontend
+PUBLIC_SHARE=true PUBLIC_S3_BUCKET_URL=http://localhost:4321/shared PRIVATE_JWT_SECRET=anything bun run build
+bunx astro preview --port 4321               # 保持執行
+node scripts/record-demo.mjs http://localhost:4321  # 在另一個終端機執行
+```
+需要安裝 [Playwright](https://playwright.dev) 和 Chromium。每段示範的內容在 `frontend/scripts/demo/`。
 
 ### 程式碼格式化
 `bun install` / `npm install` 會自動安裝 Git pre-commit hook（Husky + lint-staged），在每次 commit 前格式化暫存的檔案：
@@ -208,4 +234,4 @@ docker compose up --pull always
 
 ## 許可證
 
-本專案遵循 [MIT LICENSE](LICENSE)。
+本專案遵循 [MIT LICENSE](LICENSE.txt)。
