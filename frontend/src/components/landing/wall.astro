@@ -1,0 +1,340 @@
+---
+import { Image } from "astro:assets";
+import { ArrowRightIcon, CodeIcon } from "@lucide/astro";
+import { SiCrowdin, SiGithub } from "@icons-pack/react-simple-icons";
+import { PUBLIC_GITHUB_LINK } from "astro:env/client";
+import Hr from "@/components/landing/hr.astro";
+import { getDemo, getPicture } from "@/components/landing/story/recordings";
+import { DemoSlot } from "@/components/landing/story/StoryStage";
+import { buttonVariants } from "@/components/ui/button";
+import { postHref } from "@/lib/blog";
+import type { getTranslation } from "@/lib/langList";
+import codeforces from "@/assets/logo/codeforces.svg?url";
+import atcoder from "@/assets/logo/atcoder.avif?url";
+import cses from "@/assets/logo/cses.avif?url";
+import usaco from "@/assets/logo/USACO.avif?url";
+import spoj from "@/assets/logo/SPOJ.avif?url";
+import kattis from "@/assets/logo/Kattis.avif?url";
+
+type Text = ReturnType<typeof getTranslation>;
+interface Props {
+    lang?: string;
+    t: Text["wall"];
+    controls: Text["story"]["controls"];
+}
+
+const { lang, t, controls } = Astro.props;
+
+// In the order of scripts/demo/wall.mjs.
+const getScene = async (film: string, id: string, scene: number) => ({
+    scene,
+    demo: await getDemo(lang, film, id),
+});
+type Scene = Awaited<ReturnType<typeof getScene>>;
+const demos: Partial<Record<string, { wide: Scene; phone?: Scene }>> = {
+    format: {
+        wide: await getScene("wall", "format", 0),
+        phone: await getScene("wall-mobile", "format", 0),
+    },
+    version: { wide: await getScene("wall", "version", 1) },
+    errors: { wide: await getScene("wall", "errors", 2) },
+    share: {
+        wide: await getScene("wall", "share", 3),
+        phone: await getScene("wall-mobile", "share", 1),
+    },
+};
+
+// From the post linked below.
+const speed = [
+    { label: t.speed.before, ms: 1467 },
+    { label: t.speed.now, ms: 101 },
+];
+
+const speedPost = await postHref(lang, "in-browser-clang-and-privacy-mode");
+
+const logos = [
+    { src: codeforces, name: "Codeforces" },
+    { src: atcoder, name: "AtCoder", class: "invert" },
+    { src: cses, name: "CSES" },
+    { src: usaco, name: "USACO", class: "brightness-200" },
+    { src: spoj, name: "SPOJ" },
+    { src: kattis, name: "Kattis" },
+];
+
+const devices = [
+    {
+        name: "desktop-test",
+        class: "w-[82%] rounded-[1.6cqw] p-[0.7cqw]",
+        sizes: "(width >= 64rem) 42rem, 80vw",
+    },
+    {
+        name: "phone",
+        class: "absolute right-0 bottom-0 w-[21%] rounded-[3cqw] p-[1cqw]",
+        sizes: "(width >= 64rem) 11rem, 20vw",
+    },
+];
+
+const tiles = [
+    { id: "format", wide: true },
+    { id: "version" },
+    { id: "errors" },
+    { id: "speed", wide: true },
+    { id: "share", wide: true },
+    { id: "platforms" },
+    { id: "open" },
+    { id: "devices", wide: true },
+] as const;
+
+const link =
+    "group/link mt-auto inline-flex items-center gap-1.5 self-start pt-6 text-sm underline-offset-4 hover:underline";
+---
+
+<section class="relative w-full px-6 py-24 md:px-20" id="features">
+    <Hr />
+    <div class="mx-auto mb-16 max-w-2xl text-center">
+        <p class="mb-4 text-xs tracking-[0.25em] text-muted-foreground uppercase">
+            <span class="mr-1 tracking-widest">//</span>
+            {t.label}
+        </p>
+        <h2
+            class="align-top text-[min(3rem,7vw)] leading-[1.05] font-bold tracking-tighter text-balance"
+            data-fit
+            data-fit-min="22"
+            data-fit-max="48"
+            data-fit-vw="8"
+        >
+            {t.heading}
+            <br />
+            <span class="text-muted-foreground">{t.subheading}</span>
+        </h2>
+    </div>
+
+    <div class="mx-auto grid max-w-7xl gap-4 md:grid-cols-2 lg:grid-cols-6">
+        {tiles.map((tile) => {
+            const demo = demos[tile.id];
+            return (
+                <article
+                    class:list={[
+                        "wall-tile relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-foreground/10 p-6 md:p-8",
+                        "wide" in tile
+                            ? "md:col-span-2 lg:col-span-4"
+                            : "lg:col-span-2",
+                    ]}
+                >
+                    <h3
+                        class:list={[
+                            "relative text-lg font-semibold tracking-tight",
+                            demo && "pr-8",
+                        ]}
+                    >
+                        {t[tile.id].title}
+                    </h3>
+                    <p class="relative mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
+                        {t[tile.id].description}
+                    </p>
+
+                    {demo && (
+                        <div class="mt-6">
+                            {demo.phone && (
+                                <div class="mx-auto max-w-sm md:hidden">
+                                    <DemoSlot
+                                        client:visible={{
+                                            rootMargin: "400px 0px",
+                                        }}
+                                        loop
+                                        controls={controls}
+                                        {...demo.phone}
+                                    />
+                                </div>
+                            )}
+                            <div class:list={[demo.phone && "hidden md:block"]}>
+                                <DemoSlot
+                                    client:visible={{ rootMargin: "400px 0px" }}
+                                    loop
+                                    controls={controls}
+                                    {...demo.wide}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {tile.id === "speed" && (
+                        <>
+                            <ul class="relative my-auto space-y-5 pt-8">
+                                {speed.map(({ label, ms }) => (
+                                    <li>
+                                        <div class="flex items-baseline justify-between gap-4">
+                                            <span class="text-sm text-muted-foreground">
+                                                {label}
+                                            </span>
+                                            <span class="text-2xl font-bold tracking-tighter md:text-3xl">
+                                                {t.speed.unit.replace(
+                                                    "{{ms}}",
+                                                    `${ms}`,
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div class="mt-2 h-3 overflow-hidden rounded-full bg-foreground/8">
+                                            <div
+                                                class="speed-bar h-full rounded-full bg-foreground"
+                                                style={{
+                                                    width: `${(ms / speed[0].ms) * 100}%`,
+                                                    "--duration": `${ms}ms`,
+                                                }}
+                                            />
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p class="relative mt-6 text-xs text-muted-foreground">
+                                {t.speed.note}
+                            </p>
+                            <a href={speedPost} class={link}>
+                                {t.speed.link}
+                                <ArrowRightIcon class="size-4 transition-transform group-hover/link:translate-x-0.5" />
+                            </a>
+                        </>
+                    )}
+
+                    {tile.id === "platforms" && (
+                        <div class="orbit relative m-auto size-60 max-w-full">
+                            <CodeIcon class="absolute inset-0 m-auto size-10" />
+                            <div class="orbit-ring absolute inset-0">
+                                {logos.map((logo, i) => (
+                                    <div
+                                        class="absolute inset-0"
+                                        style={{
+                                            rotate: `${(i * 360) / logos.length}deg`,
+                                            "--angle": `${(-i * 360) / logos.length}deg`,
+                                        }}
+                                    >
+                                        <img
+                                            src={logo.src}
+                                            alt={logo.name}
+                                            width="40"
+                                            height="40"
+                                            loading="lazy"
+                                            class:list={[
+                                                "orbit-logo mx-auto size-10 object-contain",
+                                                logo.class,
+                                            ]}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {tile.id === "open" && (
+                        <SiGithub
+                            className="absolute -right-12 -bottom-12 size-72 text-foreground/5"
+                            aria-hidden="true"
+                        />
+                    )}
+                    {tile.id === "open" && (
+                        <div class="relative mt-auto flex flex-wrap gap-3 pt-8">
+                            <a
+                                href={PUBLIC_GITHUB_LINK}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class={buttonVariants({ variant: "outline" })}
+                            >
+                                <SiGithub />
+                                {t.open.github}
+                            </a>
+                            <a
+                                href="https://crowdin.com/project/cpp-here"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class={buttonVariants({ variant: "outline" })}
+                            >
+                                <SiCrowdin />
+                                {t.open.crowdin}
+                            </a>
+                        </div>
+                    )}
+
+                    {tile.id === "devices" && (
+                        <div class="@container mt-8">
+                            <div class="relative">
+                                {devices.map((device) => (
+                                    <div
+                                        class:list={[
+                                            "border border-foreground/20 bg-background shadow-[0_0_2rem] shadow-background",
+                                            device.class,
+                                        ]}
+                                    >
+                                        <Image
+                                            src={getPicture(lang, device.name)}
+                                            alt=""
+                                            widths={[320, 640, 1080]}
+                                            sizes={device.sizes}
+                                            class="h-auto w-full"
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </article>
+            );
+        })}
+    </div>
+</section>
+
+<script>
+    import { inView } from "motion";
+
+    inView(
+        ".wall-tile",
+        (tile) => {
+            (tile as HTMLElement).dataset.shown = "";
+        },
+        { amount: 0.2 },
+    );
+</script>
+
+<style>
+    @media (prefers-reduced-motion: no-preference) {
+        /* Set by story.astro when scripts run. */
+        :global([data-story="live"]) .wall-tile {
+            transition:
+                opacity 0.6s ease-out,
+                translate 0.6s ease-out;
+
+            &:not([data-shown]) {
+                opacity: 0;
+                translate: 0 1.5rem;
+            }
+        }
+
+        :global([data-story="live"]) .speed-bar {
+            transform-origin: left;
+            /* As long as the build itself took. */
+            transition: scale var(--duration) linear 0.4s;
+
+            .wall-tile:not([data-shown]) & {
+                scale: 0 1;
+            }
+        }
+
+        [data-shown] .orbit-ring,
+        [data-shown] .orbit-logo {
+            animation: orbit 40s linear infinite;
+        }
+
+        [data-shown] .orbit-logo {
+            animation-direction: reverse;
+        }
+    }
+
+    .orbit-logo {
+        transform: rotate(var(--angle));
+    }
+
+    @keyframes orbit {
+        to {
+            rotate: 360deg;
+        }
+    }
+</style>

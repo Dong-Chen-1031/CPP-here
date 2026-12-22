@@ -22,53 +22,6 @@
         "startCoding": "立即開啟",
         "starOnGithub": "在 GitHub 上 Star"
     },
-    "features": {
-        "label": "功能",
-        "heading": "功能齊全",
-        "subheading": "卻不臃腫",
-        "description": "瀏覽器，就是你的開發環境",
-        "list": [
-            {
-                "title": "WebAssembly 技術",
-                "description": "將 C++ 程式碼編譯為 WebAssembly，並直接在瀏覽器中執行 —— 快速，且沒有資源限制。"
-            },
-            {
-                "title": "錯誤高亮提示",
-                "description": "解析編譯器錯誤並標示在發生錯誤的確切行數 —— 清楚、可立即處理的診斷訊息，沒有多餘雜訊。"
-            },
-            {
-                "title": "內建測資系統",
-                "description": "定義、執行並並排比較多筆測資。依照競賽選手真正的工作方式而設計。"
-            },
-            {
-                "title": "自動程式碼格式化",
-                "description": "整合 Clang-format。一個快捷鍵就能保持一致的程式碼風格 —— 並支援多種風格預設。"
-            },
-            {
-                "title": "多語言支援",
-                "description": "完整支援英文與繁體中文，更多語言即將推出。歡迎到 <a href='https://crowdin.com/project/cpp-here' class='underline hover:text-foreground transition' target='_blank' rel='noopener noreferrer'>Crowdin</a> 協助翻譯！"
-            },
-            {
-                "title": "程式碼補全",
-                "description": "針對 STL 容器與演算法提供情境感知的建議 —— 更快地寫 C++，不打斷思緒。"
-            },
-            {
-                "title": "任何螢幕，任何裝置",
-                "description": "介面能無縫適應各種螢幕尺寸。在任何螢幕、任何裝置上都能使用，隨時隨地舒適地寫程式。"
-            },
-            {
-                "title": "安全，從設計開始",
-                "description": "Cloudflare Turnstile 阻擋機器人。每次編譯都在隔離、一次性的 Docker 容器中執行 —— 預設即安全。"
-            },
-            {
-                "title": "一鍵分享",
-                "description": "只要一個連結，就能分享你的程式碼、測資、輸入與結果 —— 即時完成，無需任何設定。"
-            }
-        ],
-        "openSourceLabel": "開源、免費",
-        "openSourceDescription": "審查它、Fork 它、發布它。MIT 授權。",
-        "starGithub": "在 GitHub 上 Star →"
-    },
     "story": {
         "problem": {
             "title": "累加和"
@@ -113,6 +66,50 @@
             "link": "隱私模式做了什麼"
         }
     },
+    "wall": {
+        "label": "還有這些",
+        "heading": "解題會用到的",
+        "subheading": "都準備好了",
+        "format": {
+            "title": "一鍵排好程式碼",
+            "description": "clang-format 也在你的瀏覽器裡執行。Google、LLVM、Microsoft 等 7 種風格任你選，或直接按 Shift + Alt + F。"
+        },
+        "version": {
+            "title": "C++98 到 C++23",
+            "description": "選擇和評測系統相同的版本。"
+        },
+        "errors": {
+            "title": "停下來的原因，說清楚",
+            "description": "超時、記憶體超限或執行錯誤，每筆測資都會告訴你哪裡出了問題。"
+        },
+        "speed": {
+            "title": "再編譯一次，只要一瞬間",
+            "description": "標頭檔只編譯一次就存起來，編譯器也會趁你讀題時先暖機。",
+            "before": "之前",
+            "now": "現在",
+            "unit": "{{ms}} 毫秒",
+            "note": "使用 <iostream> 的 Hello World，在瀏覽器內編譯。4 核心 Chromium、C++17、暖機之後。",
+            "link": "我們怎麼加速的"
+        },
+        "share": {
+            "title": "一個連結，全部分享",
+            "description": "程式碼、測資、輸入和輸出都包含在內。打開連結的人可以選擇要接收哪些。"
+        },
+        "platforms": {
+            "title": "100+ 個平台",
+            "description": "瀏覽器擴充功能可以從 Codeforces、AtCoder、CSES、USACO、SPOJ、Kattis 等平台匯入測資。"
+        },
+        "open": {
+            "title": "開源、免費",
+            "description": "MIT 授權，沒有廣告，也不用帳號。歡迎閱讀原始碼，或幫忙翻譯成你的語言。",
+            "github": "在 GitHub 上 Star",
+            "crowdin": "到 Crowdin 翻譯"
+        },
+        "devices": {
+            "title": "手機、平板、電腦都能用",
+            "description": "編輯器會配合你的螢幕。在手機上，測資和結果會從下方滑出來。打開網頁就能寫，什麼都不用安裝。"
+        }
+    },
     "extension": {
         "addToChrome": "加到 Chrome",
         "addToEdge": "加到 Edge",
@@ -133,6 +130,12 @@
         "programsRun": "執行次數",
         "programsRunDescription": "編譯好的程式被執行的總次數",
         "privacyNote": "因為隱私模式，數字可能不是最新資料。"
+    },
+    "posts": {
+        "label": "部落格",
+        "heading": "背後的原理",
+        "subheading": "寫給你看",
+        "all": "所有文章"
     },
     "cta": {
         "label": "讓我們開始吧",

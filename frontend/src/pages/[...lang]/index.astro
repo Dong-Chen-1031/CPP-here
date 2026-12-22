@@ -3,9 +3,10 @@ import Layout from "@/layouts/Layout.astro";
 import "@/styles/landing.css";
 import Header from "@/components/landing/header.astro";
 import Hero from "@/components/landing/hero.astro";
-import Features from "@/components/landing/features.astro";
 import Story from "@/components/landing/story.astro";
+import Wall from "@/components/landing/wall.astro";
 import Stats from "@/components/landing/stats.astro";
+import Posts from "@/components/landing/posts.astro";
 import CTA from "@/components/landing/CTA.astro";
 import Footer from "@/components/landing/footer.astro";
 
@@ -31,23 +32,6 @@ const alternates = [
 // console.log(t);
 ---
 
-{/*
-1. header v
-2. hero v
-3. features v
-    (1) C++ to WebAssembly V
-    (2) error highlighting V
-    (3) test case V
-    (4) code formatting V
-    (5) i18n V
-    (6) built for competitive programming V
-    (7) open-source and free to use V
-    (8) RWD support V
-4. extensions V
-5. data V
-6. CAT V
-7. footer V
-*/}
 <Layout
     title={t.meta.title}
     description={t.meta.description}
@@ -74,15 +58,16 @@ const alternates = [
                 "priceCurrency": "USD"
             },
             "featureList": [
-                "C++ to WebAssembly compilation",
-                "Error highlighting",
-                "Built-in test cases",
-                "Code formatting with Clang-format",
-                "i18n support",
-                "Smart autocomplete",
-                "Responsive design — works on any screen and device",
-                "Secured by Cloudflare Turnstile and isolated Docker containers",
-                "One-click code sharing"
+                "Import sample tests from over 100 judges with a browser extension",
+                "Live errors, completion and hover from clangd, in the browser",
+                "Compiles C++ with Clang in the browser or on a server",
+                "Runs every test case at once and compares the output line by line",
+                "Works offline once the compiler is downloaded",
+                "Privacy mode that sends nothing off the device",
+                "Code formatting with clang-format",
+                "C++98, C++14, C++17, C++20 and C++23",
+                "Works on phones, tablets and computers",
+                "One-link sharing of code, test cases and output"
             ],
             "codeRepository": "https://github.com/Dong-Chen-1031/CPP-here",
             "license": "https://github.com/Dong-Chen-1031/CPP-here/blob/main/LICENSE.txt"
@@ -92,8 +77,9 @@ const alternates = [
         <Header lang={lang} t={t.header} />
         <Hero lang={lang} t={t.hero} />
         <Story lang={lang} t={t.story} extension={t.extension} />
-        <Features lang={lang} t={t.features} />
+        <Wall lang={lang} t={t.wall} controls={t.story.controls} />
         <Stats lang={lang} t={t.stats} />
+        <Posts lang={lang} t={t.posts} />
         <Faq lang={lang} t={t.faq} />
         <CTA lang={lang} t={t.cta} />
         <Footer lang={lang} t={t.footer} />

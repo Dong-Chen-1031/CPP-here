@@ -22,53 +22,6 @@
         "startCoding": "Start Coding",
         "starOnGithub": "Star on Github"
     },
-    "features": {
-        "label": "features",
-        "heading": "Everything you need.",
-        "subheading": "Nothing you don't.",
-        "description": "A focused toolkit that turns the browser into a powerful C++ workspace.",
-        "list": [
-            {
-                "title": "C++ to WebAssembly",
-                "description": "Compiles C++ code into WebAssembly and executes them directly in the browser — fast, no resource limitations."
-            },
-            {
-                "title": "Error Highlighting",
-                "description": "Compiler errors are parsed and pinned to the exact line they occur — clear, actionable diagnostics without the noise."
-            },
-            {
-                "title": "Built-in Test Cases",
-                "description": "Define, run, and compare multiple test cases side-by-side. Designed for the way competitive programmers actually work."
-            },
-            {
-                "title": "Code Formatting",
-                "description": "Clang-format integrated. One shortcut to keep your style consistent — with support for multiple code style presets."
-            },
-            {
-                "title": "i18n Ready",
-                "description": "First-class support for English and Traditional Chinese, with more languages on the way. You can help translate on <a href='https://crowdin.com/project/cpp-here' class='underline hover:text-foreground transition' target='_blank' rel='noopener noreferrer'>Crowdin</a>!"
-            },
-            {
-                "title": "Smart Autocomplete",
-                "description": "Context-aware suggestions for STL containers and algorithms — write C++ faster without leaving the flow."
-            },
-            {
-                "title": "Any Screen, Any Device",
-                "description": "The interface adapts seamlessly to any screen size. Works on any screen, any device. Code comfortably wherever you are."
-            },
-            {
-                "title": "Secured by Design",
-                "description": "Cloudflare Turnstile blocks bots. Every compilation runs in an isolated, single-use Docker container — secure by default."
-            },
-            {
-                "title": "Share in One Click",
-                "description": "Share your code, test cases, input, and results with a single link — instantly, no setup required."
-            }
-        ],
-        "openSourceLabel": "Open-source & free",
-        "openSourceDescription": "Audit it, fork it, ship it. MIT licensed.",
-        "starGithub": "Star on GitHub →"
-    },
     "story": {
         "problem": {
             "title": "Prefix Sums"
@@ -113,6 +66,50 @@
             "link": "What privacy mode does"
         }
     },
+    "wall": {
+        "label": "And also",
+        "heading": "The rest of the toolbox",
+        "subheading": "for every contest",
+        "format": {
+            "title": "Tidy code in one click",
+            "description": "clang-format runs in your browser too. Pick from seven styles, including Google, LLVM and Microsoft, or press Shift + Alt + F."
+        },
+        "version": {
+            "title": "C++98 to C++23",
+            "description": "Choose the version your judge uses."
+        },
+        "errors": {
+            "title": "Know why it stopped",
+            "description": "Time limit, memory limit or a crash: each test case says what went wrong."
+        },
+        "speed": {
+            "title": "Compiling again takes a blink",
+            "description": "Your headers are compiled once and kept, and the compiler warms up while you read the problem.",
+            "before": "Before",
+            "now": "Now",
+            "unit": "{{ms}} ms",
+            "note": "Hello World with <iostream>, compiled in the browser. Chromium on 4 cores, C++17, after warming up.",
+            "link": "How we made it fast"
+        },
+        "share": {
+            "title": "Share it all with one link",
+            "description": "Code, test cases, input and output. Whoever opens the link chooses what to load."
+        },
+        "platforms": {
+            "title": "100+ platforms",
+            "description": "The browser extension brings in tests from Codeforces, AtCoder, CSES, USACO, SPOJ, Kattis and many more."
+        },
+        "open": {
+            "title": "Open source and free",
+            "description": "MIT licensed, with no ads and no account. Read the code, or help translate it into your language.",
+            "github": "Star on GitHub",
+            "crowdin": "Translate on Crowdin"
+        },
+        "devices": {
+            "title": "Phones, tablets and computers",
+            "description": "The editor fits the screen you have. On a phone, test cases and results slide up from the bottom. Just open the page: there is nothing to install."
+        }
+    },
     "extension": {
         "addToChrome": "Add to Chrome",
         "addToEdge": "Add to Edge",
@@ -133,6 +130,12 @@
         "programsRun": "Programs Run",
         "programsRunDescription": "Times a compiled program was run, counting each test case.",
         "privacyNote": "Privacy mode is on, so these numbers may be out of date."
+    },
+    "posts": {
+        "label": "Blog",
+        "heading": "How it works",
+        "subheading": "in our own words",
+        "all": "All posts"
     },
     "cta": {
         "label": "get started",
