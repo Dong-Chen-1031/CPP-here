@@ -20,7 +20,12 @@ import {
 } from "@/lib/outputDiff";
 import { AnimatePresence, motion } from "motion/react";
 import { ReducedMotion, spring } from "@/lib/motion";
-import { browserCompilerProgressStore } from "@/service/browserBuild";
+import { browserCompilerBytesStore } from "@/service/browserBuild";
+import {
+    DownloadFill,
+    megabytes,
+    useDownloadProgress,
+} from "@/components/compilerDownload";
 import { BetaBadge } from "@/components/BetaBadge";
 import { cn, randomId } from "@/lib/utils";
 import { addAlert } from "@/lib/alert";
@@ -466,27 +471,45 @@ function OutputCaseJSX({
 /** Which compiler the running build uses, whatever the setting. */
 function BuildingWith() {
     const buildingWith = useAtomValue(buildingWithStore);
-    const progress = Math.max(0, useAtomValue(browserCompilerProgressStore));
+    const { eased, percent, loaded, total, showing } = useDownloadProgress(
+        browserCompilerBytesStore,
+        !!buildingWith?.downloading,
+    );
     const { t } = useTranslation("editor");
     if (!buildingWith) return null;
-    const { target, downloading, verifying, fallbackFrom } = buildingWith;
+    const { target, verifying, fallbackFrom } = buildingWith;
+    const downloading = showing;
     return (
         <>
             <p className="text-xs text-muted-foreground inline-flex items-center gap-1.5 tabular-nums">
                 {downloading
-                    ? t("output.compiler.downloading", { progress })
+                    ? t("output.compiler.downloading", { progress: percent })
                     : verifying
                       ? t("output.compiler.verifying")
                       : t(`output.compiler.${target}`)}
                 {target === "browser" && <BetaBadge />}
             </p>
             {downloading && (
-                <div className="h-1 w-40 overflow-hidden rounded-full bg-muted">
-                    <div
-                        className="h-full bg-primary transition-[width] duration-300"
-                        style={{ width: `${progress}%` }}
+                <div
+                    className="h-1 w-40 overflow-hidden rounded-full bg-muted"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                >
+                    <DownloadFill
+                        progress={eased}
+                        className="h-full bg-primary"
                     />
                 </div>
+            )}
+            {downloading && total > 0 && (
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {t("output.compiler.downloadSize", {
+                        loaded: megabytes(loaded),
+                        total: megabytes(total),
+                    })}
+                </p>
             )}
             {fallbackFrom && (
                 <p className="max-w-72 text-center text-xs text-muted-foreground">

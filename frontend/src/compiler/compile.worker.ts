@@ -1,18 +1,21 @@
 import {
     COMPILE_FLAGS,
+    COMPRESSED_SUFFIX,
     LINK_FLAGS,
     PCH_FLAGS,
     STANDARDS,
     TOOLCHAIN_ASSETS,
     TOOLCHAIN_ID,
+    pchFile,
 } from "./config";
+import { fetchToolchainFile } from "./downloads";
 import { leadingIncludes, startsWithStdcxx } from "./pchRule";
 import {
     deleteIncludesPch,
-    fetchToolchainFile,
     readIncludesPch,
     storeIncludesPch,
 } from "./toolchainCache";
+import { unzstd } from "./zstd";
 
 const scope = globalThis as unknown as {
     onmessage: ((event: MessageEvent) => void) | null;
@@ -44,17 +47,12 @@ let toolchain: Promise<Toolchain> | undefined;
 const pchs = new Map<string, Promise<Uint8Array | null>>();
 
 const read = fetchToolchainFile;
-async function compressed(url: string) {
-    const response = await read(url + ".gz.bin");
-    return new Response(
-        response.body!.pipeThrough(new DecompressionStream("gzip")),
-    );
-}
+const compressed = async (url: string) => unzstd(await read(url));
 
 // YoWASP's bundle fetches its wasm modules and sysroot next to itself. They are
-// published gzip-compressed (Cloudflare's 25 MiB per-file cap), so serve those
-// URLs from the .gz.bin files. The bundle keeps a reference to fetch when it is
-// evaluated, so this must run before it is imported.
+// published zstd-compressed (Cloudflare's 25 MiB per-file cap), so serve those
+// URLs from the .zst.bin files. The bundle keeps a reference to fetch when it
+// is evaluated, so this must run before it is imported.
 function serveCompressedAssets(base: string) {
     const fetchOriginal = globalThis.fetch.bind(globalThis);
     globalThis.fetch = async (input, init) => {
@@ -63,7 +61,7 @@ function serveCompressedAssets(base: string) {
             ? url.href.slice(base.length)
             : "";
         if (!TOOLCHAIN_ASSETS.includes(name)) return fetchOriginal(input, init);
-        const response = await compressed(url.href);
+        const response = await compressed(url.href + COMPRESSED_SUFFIX);
         return new Response(response.body, {
             headers: {
                 "Content-Type": name.endsWith(".wasm")
@@ -101,7 +99,7 @@ async function load(base: string): Promise<Toolchain> {
 function loadPch(base: string, std: string) {
     let pch = pchs.get(std);
     if (!pch) {
-        pch = compressed(base + std + ".pch")
+        pch = compressed(base + pchFile(std))
             .then((r) => r.arrayBuffer())
             .then((b) => new Uint8Array(b))
             .catch(() => null);

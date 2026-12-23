@@ -75,7 +75,8 @@
         "vaul": "^1.1.2",
         "wrangler": "^4.176.0",
         "yaml": "^2.9.1",
-        "zod": "^4.4.3"
+        "zod": "^4.4.3",
+        "zstddec": "0.3.4"
     },
     "devDependencies": {
         "@astrojs/check": "^0.9.10",

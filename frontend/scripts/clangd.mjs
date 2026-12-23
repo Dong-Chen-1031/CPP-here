@@ -1,11 +1,12 @@
 // Copies ../clangd-wasm/clangd.wasm(.gz), or $CLANGD_WASM, to
-// public/clangd/<id>/clangd.wasm.gz.bin. Without one the site still builds.
+// public/clangd/<id>/clangd.wasm.zst.bin, with a manifest.json of its size.
+// Without one the site still builds.
 import zlib from "node:zlib";
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
-import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { COMPRESSED_SUFFIX, zstd } from "./zstd.mjs";
 
 const frontend = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -17,7 +18,7 @@ const candidates = process.env.CLANGD_WASM
           path.join(frontend, "../clangd-wasm", name),
       );
 
-/** The gzip-compressed clangd.wasm and its id, or null when there is none. */
+/** The clangd.wasm and its id, or null when there is none. */
 export async function readClangd() {
     for (const file of candidates) {
         let bytes;
@@ -26,17 +27,16 @@ export async function readClangd() {
         } catch {
             continue;
         }
-        const gz = file.endsWith(".gz")
-            ? bytes
-            : await promisify(zlib.gzip)(bytes, { level: 9 });
         const raw = file.endsWith(".gz") ? zlib.gunzipSync(bytes) : bytes;
         if (raw.subarray(0, 4).toString("binary") !== "\0asm")
             throw Error(`${file} is not a WebAssembly module`);
         const hash = crypto.createHash("sha256").update(raw).digest("hex");
-        return { file, gz, id: hash.slice(0, 12) };
+        return { file, raw, id: hash.slice(0, 12) };
     }
     return null;
 }
+
+const MANIFEST = "manifest.json";
 
 let cached;
 const clangd = () => (cached ??= readClangd());
@@ -69,14 +69,32 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             "No clangd.wasm: the editor will have no errors and completions as you type.",
         );
     } else {
-        await fs.mkdir(path.join(out, found.id), { recursive: true });
+        const dir = path.join(out, found.id);
+        const name = "clangd.wasm" + COMPRESSED_SUFFIX;
+        await fs.mkdir(dir, { recursive: true });
+        for (const other of await fs.readdir(dir))
+            if (other !== name && other !== MANIFEST)
+                await fs.rm(path.join(dir, other));
+        // Same id, same file.
+        let size = (await fs.stat(path.join(dir, name)).catch(() => null))
+            ?.size;
+        if (!size) {
+            const compressed = await zstd(found.raw);
+            // Renamed: no partial file.
+            await fs.writeFile(path.join(dir, name + ".tmp"), compressed);
+            await fs.rename(
+                path.join(dir, name + ".tmp"),
+                path.join(dir, name),
+            );
+            size = compressed.length;
+        }
         await fs.writeFile(
-            path.join(out, found.id, "clangd.wasm.gz.bin"),
-            found.gz,
+            path.join(dir, MANIFEST),
+            JSON.stringify({ sizes: { [name]: size } }) + "\n",
         );
         console.log(
             `clangd ${found.id} from ${path.relative(frontend, found.file)}: ` +
-                `${(found.gz.length / 2 ** 20).toFixed(1)} MiB compressed`,
+                `${(size / 2 ** 20).toFixed(1)} MiB compressed`,
         );
     }
 }

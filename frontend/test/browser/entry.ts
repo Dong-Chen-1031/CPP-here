@@ -1,12 +1,38 @@
+import { getDefaultStore } from "jotai";
 import {
     browserBuild,
+    browserBuildDownloads,
+    browserCompilerBytesStore,
+    browserCompilerProgressStore,
     cancelBrowserBuild,
+    downloadForBrowserBuild,
     warmBrowserCompiler,
 } from "../../src/service/browserBuild";
+import {
+    createTransfer,
+    downloadPackages,
+    type Package,
+} from "../../src/service/packages";
+const store = getDefaultStore();
 const api = {
     compileLocal: browserBuild,
     cancel: cancelBrowserBuild,
     warm: warmBrowserCompiler,
+    downloads: browserBuildDownloads,
+    ensure: (names: Package[]) => downloadPackages(names, createTransfer()),
+    /** Downloads for a build; returns what the bar saw. */
+    download: async (source: string, std: string) => {
+        const seen: { loaded: number; total: number; percent: number }[] = [];
+        const stop = store.sub(browserCompilerBytesStore, () =>
+            seen.push({
+                ...store.get(browserCompilerBytesStore),
+                percent: store.get(browserCompilerProgressStore),
+            }),
+        );
+        const ok = await downloadForBrowserBuild(source, std);
+        stop();
+        return { ok, seen, state: store.get(browserCompilerProgressStore) };
+    },
     run: (module: WebAssembly.Module, input: string, timeout = 10_000) =>
         new Promise((resolve) => {
             const worker = new Worker(
