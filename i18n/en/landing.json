@@ -63,7 +63,7 @@
         "local": {
             "step": "On your device",
             "heading": "None of it left your device",
-            "description": "Turn on privacy mode, and neither your code nor any usage data is sent anywhere. Disconnect, and it still compiles and runs. The compiler only has to be downloaded once, about 26 MB.",
+            "description": "Turn on privacy mode, and neither your code nor any usage data is sent anywhere. Disconnect, and it still compiles and runs. The compiler only has to be downloaded once, about 17 MB.",
             "link": "What privacy mode does"
         }
     },
@@ -200,7 +200,7 @@
                     },
                     "completion": {
                         "question": "Where do the errors and completions come from?",
-                        "answer": "From clangd, the same language server that many desktop editors use. It runs in your browser and checks your code as you type, with completion, documentation on hover, and go to definition. It is a download of about 9 MB on top of the compiler. It is off by default on devices with fewer than 4 cores or 4 GB of memory, and you can turn it on or off in Settings."
+                        "answer": "From clangd, the same language server that many desktop editors use. It runs in your browser and checks your code as you type, with completion, documentation on hover, and go to definition. It is a download of about 9 MB, and works without the in-browser compiler. It is off by default on devices with fewer than 4 cores or 4 GB of memory, and you can turn it on or off in Settings."
                     },
                     "format": {
                         "question": "How do I format my C++ code?",
@@ -221,7 +221,7 @@
                     },
                     "compiler": {
                         "question": "Which compiler does C++ Here use?",
-                        "answer": "C++ Here uses Clang with the libc++ standard library and compiles your code to WebAssembly. Clang itself runs in your browser once it has been downloaded, which takes about 26 MB. Until then, or on a slower device, the server compiles for you. You can choose in Settings."
+                        "answer": "C++ Here uses Clang with the libc++ standard library and compiles your code to WebAssembly. Clang itself runs in your browser once it has been downloaded, which takes about 17 MB. Until then, or on a slower device, the server compiles for you. You can choose in Settings."
                     },
                     "bits": {
                         "question": "Can I use #include <bits/stdc++.h>?",
@@ -241,7 +241,7 @@
                     },
                     "first": {
                         "question": "Why is the first compile slower?",
-                        "answer": "The first time, your browser downloads the compiler, about 26 MB, and prepares the headers your code includes. Both are kept, so later builds skip those steps, even after you close the page. In Auto mode, the server compiles your code while the download is still running."
+                        "answer": "The first time, your browser downloads the compiler, about 17 MB, and prepares the headers your code includes. Both are kept, so later builds skip those steps, even after you close the page. In Auto mode, the server compiles your code while the download is still running."
                     },
                     "server": {
                         "question": "When is my code compiled on the server?",

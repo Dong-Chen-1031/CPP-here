@@ -34,7 +34,7 @@ C++ Here is a next-generation in-browser (online) C++ editor built for competiti
 
 ### On your device
 
-- **Works offline** once the compiler has been downloaded (about 26 MB).
+- **Works offline** once the compiler has been downloaded (about 17 MB).
 - **[Privacy Mode](https://cpp.doong.me/en/blog/in-browser-clang-and-privacy-mode/)**: nothing leaves your device, and a Content Security Policy enforces it.
 - **Phones, tablets, and computers**: the layout adapts to the screen, and there is nothing to install.
 
