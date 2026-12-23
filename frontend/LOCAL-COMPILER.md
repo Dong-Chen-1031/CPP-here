@@ -383,7 +383,7 @@ every file of `_astro/`. Its version is a hash of both, so each deploy that
 changes an asset installs a new worker; it copies over the cached files the
 new build still has (fonts loaded on use), then deletes the old cache. A
 failed install leaves the previous version serving. `/reset` unregisters the
-worker and deletes its cache.
+worker and deletes its cache and the downloads.
 
 ## Generated assets
 

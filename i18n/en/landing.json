@@ -223,7 +223,7 @@
     "reset": {
         "title": "Reset - C++ Here",
         "heading": "Reset local data",
-        "description": "This deletes everything C++ Here stores in this browser, including your code, test cases and settings (localStorage and IndexedDB). This cannot be undone.",
+        "description": "This deletes everything C++ Here stores in this browser, including your code, test cases, settings and the downloaded compiler (localStorage, IndexedDB and Cache Storage). This cannot be undone.",
         "button": "Delete all local data",
         "confirm": "Delete all local data? This cannot be undone.",
         "partialFailure": "Some data could not be deleted: {{errors}}",
