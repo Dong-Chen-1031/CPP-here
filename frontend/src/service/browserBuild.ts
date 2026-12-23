@@ -192,7 +192,7 @@ export async function downloadForBrowserBuild(
         (await isBrowserCompilerDownloaded()) ||
         (await downloadBrowserCompiler("build"));
     // A failed compiler does not wait for the PCH.
-    if (compiler && pch) await whileMoving(pch);
+    if (compiler && pch && !stalled.has(pch)) await whileMoving(pch);
     return compiler;
 }
 

@@ -513,6 +513,15 @@ try {
         assert.equal(waited.ok, true);
         assert.ok(waited.ms >= 14_000, `waited only ${waited.ms} ms`);
         assert.ok(waited.ms < 30_000, `waited ${waited.ms} ms`);
+        const again = await page.evaluate(
+            async ({ std, source }) => {
+                const t = performance.now();
+                await window.compilerTest.download(source, std);
+                return Math.round(performance.now() - t);
+            },
+            { std: "c++23", source: bits(10) },
+        );
+        assert.ok(again < 14_000, `a retry waited ${again} ms more`);
         const build = await buildBits(page, "c++23");
         assert.equal(build.ok, true, build.errors.join("\n"));
         assert.equal(build.usedPch, true);
