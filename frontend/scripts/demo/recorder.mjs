@@ -116,9 +116,9 @@ async function differing(browser, ...images) {
     return share;
 }
 
-/** `messages` is what readLocales() returns; `name` names the files. */
 export async function openEditor(browser, options) {
     const { origin, locale, messages, name, viewport, touch } = options;
+    const { folder = path.join(out, locale) } = options;
     const text = (ns, key) => {
         const read = (code) =>
             key.split(".").reduce((node, k) => node?.[k], messages[ns][code]);
@@ -489,7 +489,6 @@ export async function openEditor(browser, options) {
             if (range.loop) range.loop -= zero;
             range.end -= zero;
         }
-        const folder = path.join(out, locale);
         await fs.mkdir(folder, { recursive: true });
         await fs.writeFile(
             path.join(folder, `${name}.json`),

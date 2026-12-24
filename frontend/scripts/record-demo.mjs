@@ -8,6 +8,7 @@
 import { chromium } from "playwright";
 import { readLocales } from "./locales.mjs";
 import { recordDesktop } from "./demo/desktop.mjs";
+import { recordHeroMobile } from "./demo/heroMobile.mjs";
 import { drawFirstFrames } from "./demo/pictures.mjs";
 import { recordMobile } from "./demo/mobile.mjs";
 import { recordWall } from "./demo/wall.mjs";
@@ -16,6 +17,7 @@ import { recordWallMobile } from "./demo/wallMobile.mjs";
 const FILMS = {
     desktop: recordDesktop,
     mobile: recordMobile,
+    "hero-mobile": recordHeroMobile,
     wall: recordWall,
     "wall-mobile": recordWallMobile,
 };

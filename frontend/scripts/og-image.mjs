@@ -25,7 +25,7 @@ async function take(path, { width, height, scale, header, lang = "en" }) {
             content: `.landing-bar { display: none !important; }
                 main, body > div { margin-top: -1.75rem; }`,
         });
-    const picture = page.locator(".story-stage .demo img");
+    const picture = page.locator(".story-stage [data-recording] img");
     await picture.waitFor();
     await picture.evaluate(
         async (image, editor) => {

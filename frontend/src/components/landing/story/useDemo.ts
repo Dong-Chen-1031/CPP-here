@@ -39,7 +39,6 @@ export function useDemo(
         },
         [url, root],
     );
-    /** With `looping`, a scene that has a loop never ends. */
     const play = useCallback(
         (scene: number, looping?: boolean) => go(scene, false, looping),
         [go],
@@ -54,7 +53,7 @@ export function useDemo(
         if (!demo) return show(0);
         const { scenes } = demo;
         const { start, loop, end } = scenes[at.scene];
-        const again = at.looping ? loop : undefined;
+        const again = at.looping ? (loop ?? start) : undefined;
         let stopped = false;
         let id = 0;
 
@@ -74,10 +73,12 @@ export function useDemo(
                     player.pause();
                     setAt({ ...at, ended: true });
                 } else if (now >= end || now >= player.takeEnd) {
-                    // They look the same, but for the reload into privacy mode.
+                    // Only fades where the two differ.
                     const to = now >= end ? again! : player.takeEnd;
+                    const fade =
+                        now >= end ? loop === undefined : player.offline <= to;
                     player
-                        .show(to, now < end && player.offline <= to)
+                        .show(to, fade)
                         .then((shown) => shown && !stopped && run(player));
                 } else id = requestAnimationFrame(step);
             });

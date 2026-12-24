@@ -11,21 +11,17 @@ cout<<k<<" "<<v<<"\\n";}
 }
 `;
 
-// Each test case meets its own end.
-const FAILING = `#include <bits/stdc++.h>
+// One mistake per line, so that each shows its message.
+const BROKEN = `#include <bits/stdc++.h>
 using namespace std;
 
-vector<vector<int>> seen;
-
 int main() {
-    string s;
-    cin >> s;
-    if (s == "slow")
-        for (volatile int i = 0;; i = i + 1);
-    if (s == "big")
-        while (true) seen.emplace_back(1 << 20, 1);
-    if (s == "crash") abort();
-    cout << s << "\\n";
+    int n;
+    cin >> n;
+    vector<int> a(n);
+    for (int& x : a) cin >> x
+    sort(a);
+    cout << a[0] << "\\n";
 }
 `;
 
@@ -70,7 +66,7 @@ export async function recordShare(editor, options, testCase, prepare) {
         await route.fulfill({ json: { ...SHARED, testCase } });
     });
     await page.evaluate(() => {
-        for (const key of ["testCases", "output"])
+        for (const key of ["testCases", "output", "editorErrors"])
             localStorage.setItem(key, "[]");
     });
     const receive = async () => {
@@ -131,13 +127,14 @@ export async function recordWall(browser, options) {
     } = editor;
     const button = (name) =>
         page.getByText(name).locator("visible=true").first();
-    const tests = ["slow", "big", "crash"].map((input, i) => ({
-        id: `test-${i}`,
-        name: e("testCase.defaultName").replace("{{index}}", i + 1),
-        input,
-        expectedOutput: input,
-    }));
-    const one = tests.slice(0, 1);
+    const one = [
+        {
+            id: "test-0",
+            name: e("testCase.defaultName").replace("{{index}}", 1),
+            input: "3\n2 3 1",
+            expectedOutput: "1",
+        },
+    ];
 
     await setUp({ code: UNTIDY, fontSize: 14, timeLimit: 1, testCases: one });
     const panels = { side: 300, input: 150, tests: 150 };
@@ -190,47 +187,41 @@ export async function recordWall(browser, options) {
     await page.keyboard.press("Escape");
     await settings.waitFor({ state: "detached" });
 
-    // Off camera: other code, and wider side panels.
     await page.evaluate(
-        ([code, tests]) => {
-            localStorage.setItem("code", JSON.stringify(code));
-            localStorage.setItem("testCases", JSON.stringify(tests));
-        },
-        [FAILING, tests],
+        (code) => localStorage.setItem("code", JSON.stringify(code)),
+        BROKEN,
     );
     await cut(async () => {
         await page.setViewportSize({ width: 820, height: 640 });
         await page.reload();
         await ready();
-        await layOut({ side: 470, input: 100, tests: 150 });
+        await layOut({ ...panels, side: 320 });
         await warmedUp();
     });
-    const output = page
-        .locator('[data-slot="resizable-panel"]:visible .border-2')
-        .last();
+    // The loop has to start with the caret where it ends.
+    await click(editor.line(8), { at: [0.7, 0.5] });
+    const code = inside(await page.locator(".cm-editor").boundingBox());
     await scene(
         "errors",
         async () => {
+            const errors = page.locator(".cm-error-line-error");
+            const close = page.locator(".cm-content .lucide-x");
             const run = async () => {
                 await click(button(e("headerActions.runTestCases")));
-                const last = page.getByText("RuntimeError");
-                await last.waitFor({ state: "detached" });
-                await last.waitFor();
-                await wait(2600);
-                // The messages can be over the output, for much longer than it
-                // takes to read it.
-                await alerts.evaluateAll((all) => {
-                    for (const alert of all) alert.click();
-                });
-                await alerts.first().waitFor({ state: "detached" });
+                await errors.nth(1).waitFor();
+                await wait(3200);
             };
+            await wait(900);
             await run();
             await loopFrom();
-            await wait(600);
+            await click(close.last());
+            await wait(300);
+            await click(close.first());
+            await errors.first().waitFor({ state: "detached" });
+            await wait(700);
             await run();
         },
-        // Without its border: the page draws its own.
-        inside(await output.boundingBox(), 2),
+        { ...code, height: 340 },
     );
 
     await page.setViewportSize(viewport);

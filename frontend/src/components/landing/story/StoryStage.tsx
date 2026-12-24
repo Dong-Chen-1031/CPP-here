@@ -21,6 +21,7 @@ import {
     RotateCcw,
     WifiOff,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SCENES, type SceneId } from "./scenes";
 import { useDemo } from "./useDemo";
@@ -56,9 +57,6 @@ const clamp = (min: number, n: number, max: number) =>
     Math.min(Math.max(n, min), max);
 const easeInOut = (p: number) => p * p * (3 - 2 * p);
 
-const button =
-    "pointer-events-auto flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4";
-
 function DemoWindow({
     demo,
     ready,
@@ -85,7 +83,7 @@ function DemoWindow({
     return (
         <div
             ref={frame}
-            className="demo"
+            className="relative overflow-hidden rounded-xl bg-background contain-layout contain-paint after:absolute after:inset-0 after:z-2 after:rounded-[inherit] after:border after:border-foreground/15"
             // For preload.ts.
             data-recording={demo.url}
             style={{ aspectRatio: `${demo.width} / ${demo.height}` }}
@@ -113,7 +111,7 @@ function DemoWindow({
             </picture>
             <div
                 ref={root}
-                className="demo-replay"
+                className="absolute top-0 left-0 origin-top-left scale-(--scale) *:absolute *:top-0 *:left-0"
                 style={{
                     translate:
                         crop &&
@@ -134,26 +132,27 @@ function PlayButton({
     ended,
     paused,
     labels,
-    className,
+    variant = "outline",
     onClick,
 }: {
     ended: boolean;
     paused: boolean;
     labels: Controls;
-    className?: string;
+    variant?: "outline" | "ghost";
     onClick: () => void;
 }) {
     const label = paused ? labels.play : ended ? labels.replay : labels.pause;
     return (
-        <button
-            type="button"
-            className={cn(button, className)}
+        <Button
+            variant={variant}
+            size="icon"
+            className="pointer-events-auto text-muted-foreground"
             aria-label={label}
             title={label}
             onClick={onClick}
         >
             {paused ? <Play /> : ended ? <RotateCcw /> : <Pause />}
-        </button>
+        </Button>
     );
 }
 
@@ -361,16 +360,17 @@ export function StoryStage({
                             </li>
                         ))}
                     </ol>
-                    <button
-                        type="button"
-                        className={button}
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        className="pointer-events-auto text-muted-foreground"
                         aria-label={controls.previous}
                         title={controls.previous}
                         disabled={scene === 0}
                         onClick={() => go(scene - 1)}
                     >
                         <ChevronLeft />
-                    </button>
+                    </Button>
                     <PlayButton
                         ended={ended && section !== HERO}
                         paused={paused}
@@ -383,41 +383,37 @@ export function StoryStage({
                             else setPaused(true);
                         }}
                     />
-                    <button
-                        type="button"
-                        className={button}
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        className="pointer-events-auto text-muted-foreground"
                         aria-label={controls.next}
                         title={controls.next}
                         disabled={scene === SCENES.length - 1}
                         onClick={() => go(scene + 1)}
                     >
                         <ChevronRight />
-                    </button>
+                    </Button>
                 </motion.div>
             </div>
         </div>
     );
 }
 
-/**
- * One scene in its own window: the story on phones and tablets, and the grid
- * of features (wall.astro). It plays once when scrolled to, or with `loop` over
- * and over while in view. With reduced motion, once and only when asked to.
- */
 export function DemoSlot({
     scene,
     demo,
     controls,
-    loop = false,
+    loop,
 }: {
     scene: number;
     demo: Demo;
     controls: Controls;
-    /** Also moves its button to the top right corner of the tile around it. */
-    loop?: boolean;
+    loop?: "tile" | "hero";
 }) {
     const ref = useRef<HTMLDivElement>(null);
-    const visible = useInView(ref, { amount: 0.4 });
+    // Only its top is on the first screen.
+    const visible = useInView(ref, { amount: loop === "hero" ? 0.15 : 0.4 });
     const near = useInView(ref, { margin: "400px 0px", once: true });
     const [paused, setPaused] = useState(false);
     const root = useRef<HTMLDivElement>(null);
@@ -433,31 +429,40 @@ export function DemoSlot({
         if (!near || seen.current) return;
         seen.current = true;
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        setLooping(loop);
-        play(scene, loop);
+        setLooping(!!loop);
+        play(scene, !!loop);
     }, [near, scene, play, loop]);
 
     return (
-        <div ref={ref}>
-            <DemoWindow
-                demo={demo}
-                ready={ready}
-                offline={offline && controls.offline}
-                crop={crop}
-                root={root}
-            />
+        <div ref={ref} className={cn(loop === "hero" && "relative")}>
+            <div
+                className={cn(
+                    loop === "hero" &&
+                        "max-md:mask-[linear-gradient(black_78%,transparent)]",
+                )}
+            >
+                <DemoWindow
+                    demo={demo}
+                    ready={ready}
+                    offline={offline && controls.offline}
+                    crop={crop}
+                    root={root}
+                />
+            </div>
             <div
                 className={
-                    loop
+                    loop === "tile"
                         ? "absolute top-4 right-4 md:top-6 md:right-6"
-                        : "mt-3 flex justify-end"
+                        : loop === "hero"
+                          ? "mt-3 flex justify-end max-md:absolute max-md:right-0 max-md:bottom-0"
+                          : "mt-3 flex justify-end"
                 }
             >
                 <PlayButton
                     ended={ended && !loop}
-                    paused={paused || (loop && ended && !looping)}
+                    paused={paused || (!!loop && ended && !looping)}
                     labels={controls}
-                    className={cn(loop && "border-transparent bg-transparent")}
+                    variant={loop === "tile" ? "ghost" : "outline"}
                     onClick={() => {
                         const replay = ended && (paused || !looping);
                         if (replay) play(scene);

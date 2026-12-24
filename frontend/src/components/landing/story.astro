@@ -1,9 +1,10 @@
 ---
-import { ArrowRightIcon, PuzzleIcon } from "@lucide/astro";
+import { PuzzleIcon } from "@lucide/astro";
 import {
     SiFirefoxbrowser,
     SiGooglechrome,
 } from "@icons-pack/react-simple-icons";
+import ArrowLink from "@/components/landing/arrowLink.astro";
 import { SCENES, type SceneId } from "@/components/landing/story/scenes";
 import { DemoSlot, StoryStage } from "@/components/landing/story/StoryStage";
 import { getDemo } from "@/components/landing/story/recordings";
@@ -24,6 +25,8 @@ const stage = await getDemo(lang, "desktop", SCENES[0]);
 const slots = (film: string) =>
     Promise.all(SCENES.map((id) => getDemo(lang, film, id)));
 const [wide, phone] = [await slots("desktop"), await slots("mobile")];
+const RESULTS = SCENES.indexOf("test");
+const heroPhone = await getDemo(lang, "hero-mobile", "run");
 const steps = Object.fromEntries(
     SCENES.map((id) => [id, t[id].step]),
 ) as Record<SceneId, string>;
@@ -40,15 +43,22 @@ const links: Record<SceneId, string> = {
 <link
     rel="preload"
     as="image"
-    href={phone[0].first}
+    href={heroPhone.first}
     media="(width < 48rem) and (prefers-reduced-motion: no-preference)"
     fetchpriority="high"
 />
 <link
     rel="preload"
     as="image"
+    href={wide[RESULTS].first}
+    media="(48rem <= width < 64rem) and (prefers-reduced-motion: no-preference)"
+    fetchpriority="high"
+/>
+<link
+    rel="preload"
+    as="image"
     href={stage.first}
-    media="(width >= 48rem) and (prefers-reduced-motion: no-preference)"
+    media="(width >= 64rem) and (prefers-reduced-motion: no-preference)"
     fetchpriority="high"
 />
 
@@ -65,8 +75,31 @@ const links: Record<SceneId, string> = {
         controls={t.controls}
     />
     <div class="story-spacer" aria-hidden="true"></div>
+    <div class="mx-auto max-w-176 px-6 lg:hidden">
+        <div class="mx-auto max-w-sm md:hidden">
+            <DemoSlot
+                client:painted
+                scene={0}
+                demo={heroPhone}
+                controls={t.controls}
+                loop="hero"
+            />
+        </div>
+        <div class="hidden md:block">
+            <DemoSlot
+                client:painted
+                scene={RESULTS}
+                demo={wide[RESULTS]}
+                controls={t.controls}
+                loop="hero"
+            />
+        </div>
+    </div>
     {SCENES.map((id, i) => (
-        <section class="story-section" id={id}>
+        <section
+            class="story-section mx-auto grid max-w-176 scroll-mt-16 gap-8 px-6 py-16 lg:w-(--row) lg:max-w-none lg:grid-cols-[clamp(18rem,var(--row)*0.32,26rem)_minmax(0,1fr)] lg:items-center lg:gap-16 lg:px-0 lg:[--row:min(100%_-_6rem,85rem)]"
+            id={id}
+        >
             <div class="story-copy">
                 <p class="mb-4 text-xs tracking-[0.25em] text-muted-foreground uppercase">
                     <span class="mr-1 tracking-widest">//</span>
@@ -110,13 +143,7 @@ const links: Record<SceneId, string> = {
                             </span>
                         </a>
                     )}
-                    <a
-                        href={links[id]}
-                        class="group inline-flex items-center gap-1.5 text-sm underline-offset-4 hover:underline"
-                    >
-                        {t[id].link}
-                        <ArrowRightIcon class="size-4 transition-transform group-hover:translate-x-0.5" />
-                    </a>
+                    <ArrowLink href={links[id]}>{t[id].link}</ArrowLink>
                 </div>
             </div>
             <div class="story-slot">

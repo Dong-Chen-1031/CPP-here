@@ -30,11 +30,12 @@ async function bundlePlayer() {
     return output[0].code;
 }
 
-export async function drawFirstFrames(browser, { origin, locale, name }) {
+export async function openPlayer(
+    browser,
+    { origin, locale, file, ...options },
+) {
     player ??= await bundlePlayer();
-    const file = path.join(out, locale, `${name}.json`);
-    const { scenes, events } = JSON.parse(await fs.readFile(file, "utf8"));
-    const context = await browser.newContext({ deviceScaleFactor: 2 });
+    const context = await browser.newContext(options);
     const page = await context.newPage();
     await page.route("**/recording.json", (route) =>
         route.fulfill({ path: file }),
@@ -42,6 +43,18 @@ export async function drawFirstFrames(browser, { origin, locale, name }) {
     // For its fonts and replay.css.
     await page.goto(`${origin}/${locale.toLowerCase()}/`);
     await page.addScriptTag({ content: player });
+    return page;
+}
+
+export async function drawFirstFrames(browser, { origin, locale, name }) {
+    const file = path.join(out, locale, `${name}.json`);
+    const { scenes, events } = JSON.parse(await fs.readFile(file, "utf8"));
+    const page = await openPlayer(browser, {
+        origin,
+        locale,
+        file,
+        deviceScaleFactor: 2,
+    });
     for (const [i, { id, start, crop }] of scenes.entries()) {
         const { width, height } = events.findLast(
             ({ type, timestamp }) => type === META && timestamp <= start,
@@ -61,6 +74,6 @@ export async function drawFirstFrames(browser, { origin, locale, name }) {
             clip: crop,
         });
     }
-    await context.close();
+    await page.context().close();
     console.log(locale, name, "first frames");
 }

@@ -1,5 +1,5 @@
 ---
-import { ArrowRightIcon } from "@lucide/astro";
+import ArrowLink from "@/components/landing/arrowLink.astro";
 import Hr from "@/components/landing/hr.astro";
 import { blogPath, formatDate, getPosts, postPath } from "@/lib/blog";
 import type { getTranslation } from "@/lib/langList";
@@ -57,13 +57,7 @@ const posts = (await getPosts(lang)).slice(0, 3);
             ))}
         </ul>
         <p class="mt-8 text-center">
-            <a
-                href={blogPath(lang)}
-                class="group inline-flex items-center gap-1.5 text-sm underline-offset-4 hover:underline"
-            >
-                {t.all}
-                <ArrowRightIcon class="size-4 transition-transform group-hover:translate-x-0.5" />
-            </a>
+            <ArrowLink href={blogPath(lang)}>{t.all}</ArrowLink>
         </p>
     </section>
 )}

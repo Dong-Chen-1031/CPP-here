@@ -9,9 +9,6 @@ html {
     }
 }
 
-/* FAQ answers stay mounted (so they are in the HTML), so they animate by grid
-   rows instead of Radix's measured --radix-accordion-content-height. The
-   collapse keeps them visible until the animation ends. */
 /* CJK glyphs fill the em box and would touch. */
 :is(:lang(zh), :lang(ja), :lang(ko)) :is(h1, h2, h3) {
     letter-spacing: normal;
@@ -67,7 +64,7 @@ html {
     }
 }
 
-/* A transition, as an animation would also run when the topic is shown. */
+/* Answers stay mounted, and an animation would run whenever the topic is shown. */
 .faq-answer {
     display: grid;
     grid-template-rows: 1fr;
@@ -89,81 +86,16 @@ html {
     display: none;
 }
 
-.story-section {
-    display: grid;
-    gap: 2rem;
-    max-width: 44rem;
-    margin-inline: auto;
-    padding: 4rem 1.5rem;
-    scroll-margin-top: 4rem;
-}
-/* One below the other, the window comes first: the hero's buttons are followed
-   by the editor then, as on wide screens, and not by more text. */
-@media (width < 64rem) {
-    .story-slot {
-        order: -1;
-    }
-    .story-section:first-of-type {
-        padding-top: 1rem;
-    }
-}
-
 .story-window {
     --story-width: min(70rem, 100% - 10rem);
     width: var(--story-width);
     margin-left: calc(var(--story-width) / -2);
 }
 
-.demo {
-    position: relative;
-    overflow: hidden;
-    border-radius: 0.75rem;
-    background: var(--background);
-    contain: layout paint;
-}
-
-.demo::after {
-    content: "";
-    position: absolute;
-    z-index: 2;
-    inset: 0;
-    border: 1px solid oklch(1 0 0 / 0.15);
-    border-radius: inherit;
-}
-
-.demo-replay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    transform: scale(var(--scale));
-    transform-origin: 0 0;
-}
-
-.demo-replay > div {
-    position: absolute;
-    top: 0;
-    left: 0;
-}
-
-.story-stage .demo {
+.story-stage [data-recording] {
     box-shadow:
         0 -6px 30px oklch(1 0 0 / 0.12),
         0 -8px 60px oklch(1 0 0 / 0.1);
-}
-
-@media (width >= 64rem) {
-    .story-section {
-        --row: min(100% - 6rem, 85rem);
-        grid-template-columns: clamp(18rem, var(--row) * 0.32, 26rem) minmax(
-                0,
-                1fr
-            );
-        gap: 4rem;
-        align-items: center;
-        width: var(--row);
-        max-width: none;
-        padding-inline: 0;
-    }
 }
 
 @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {

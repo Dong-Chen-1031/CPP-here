@@ -80,8 +80,8 @@
             "description": "Choose the version your judge uses."
         },
         "errors": {
-            "title": "Know why it stopped",
-            "description": "Time limit, memory limit or a crash: each test case says what went wrong."
+            "title": "See why it didn't compile",
+            "description": "Each error pops up right under the line that caused it, so there are no line numbers to look up."
         },
         "speed": {
             "title": "Compiling again takes a blink",

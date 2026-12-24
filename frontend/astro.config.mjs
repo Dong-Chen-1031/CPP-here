@@ -53,6 +53,16 @@ export default defineConfig({
                 },
             },
         },
+        {
+            name: "client-painted",
+            hooks: {
+                "astro:config:setup": ({ addClientDirective }) =>
+                    addClientDirective({
+                        name: "painted",
+                        entrypoint: "./src/lib/clientPainted.ts",
+                    }),
+            },
+        },
         // Before mdx(), so it renders the code blocks in .mdx posts too.
         codeBlocks(),
         mdx(),

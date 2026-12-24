@@ -1,9 +1,9 @@
 ---
 import { Image } from "astro:assets";
-import { ArrowRightIcon } from "@lucide/astro";
 import Logo from "@/components/Logo.astro";
 import { SiCrowdin, SiGithub } from "@icons-pack/react-simple-icons";
 import { PUBLIC_GITHUB_LINK } from "astro:env/client";
+import ArrowLink from "@/components/landing/arrowLink.astro";
 import Hr from "@/components/landing/hr.astro";
 import { getDemo, getPicture } from "@/components/landing/story/recordings";
 import { DemoSlot } from "@/components/landing/story/StoryStage";
@@ -85,9 +85,6 @@ const tiles = [
     { id: "open" },
     { id: "devices", wide: true },
 ] as const;
-
-const link =
-    "group/link mt-auto inline-flex items-center gap-1.5 self-start pt-6 text-sm underline-offset-4 hover:underline";
 ---
 
 <section class="relative w-full px-6 py-24 md:px-20" id="features">
@@ -115,6 +112,7 @@ const link =
             const demo = demos[tile.id];
             return (
                 <article
+                    data-tile={tile.id}
                     class:list={[
                         "wall-tile relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-foreground/10 p-6 md:p-8",
                         "wide" in tile
@@ -135,14 +133,20 @@ const link =
                     </p>
 
                     {demo && (
-                        <div class="mt-6">
+                        <div
+                            class:list={[
+                                "mt-6",
+                                tile.id === "version" &&
+                                    "lg:rounded-xl lg:border lg:border-foreground/15 lg:**:data-recording:after:hidden",
+                            ]}
+                        >
                             {demo.phone && (
                                 <div class="mx-auto max-w-sm md:hidden">
                                     <DemoSlot
                                         client:visible={{
                                             rootMargin: "400px 0px",
                                         }}
-                                        loop
+                                        loop="tile"
                                         controls={controls}
                                         {...demo.phone}
                                     />
@@ -151,7 +155,7 @@ const link =
                             <div class:list={[demo.phone && "hidden md:block"]}>
                                 <DemoSlot
                                     client:visible={{ rootMargin: "400px 0px" }}
-                                    loop
+                                    loop="tile"
                                     controls={controls}
                                     {...demo.wide}
                                 />
@@ -179,7 +183,7 @@ const link =
                                             <div
                                                 class="speed-bar h-full rounded-full bg-foreground"
                                                 style={{
-                                                    width: `${(ms / speed[0].ms) * 100}%`,
+                                                    "--width": `${(ms / speed[0].ms) * 100}%`,
                                                     "--duration": `${ms}ms`,
                                                 }}
                                             />
@@ -190,10 +194,12 @@ const link =
                             <p class="relative mt-6 text-xs text-muted-foreground">
                                 {t.speed.note}
                             </p>
-                            <a href={speedPost} class={link}>
+                            <ArrowLink
+                                href={speedPost}
+                                class="mt-auto self-start pt-6"
+                            >
                                 {t.speed.link}
-                                <ArrowRightIcon class="size-4 transition-transform group-hover/link:translate-x-0.5" />
-                            </a>
+                            </ArrowLink>
                         </>
                     )}
 
@@ -296,6 +302,29 @@ const link =
 </script>
 
 <style>
+    /* Shared rows line up the demos. */
+    @media (width >= 48rem) {
+        [data-tile="format"],
+        [data-tile="version"],
+        [data-tile="errors"] {
+            display: grid;
+            grid-template: subgrid / minmax(0, 1fr);
+            grid-row: span 3;
+            row-gap: 0;
+        }
+    }
+
+    @media (width >= 64rem) {
+        [data-tile="errors"] {
+            display: flex;
+            grid-row: auto;
+        }
+    }
+
+    .speed-bar {
+        width: var(--width);
+    }
+
     @media (prefers-reduced-motion: no-preference) {
         /* Set by story.astro when scripts run. */
         :global([data-story="live"]) .wall-tile {
@@ -310,12 +339,10 @@ const link =
         }
 
         :global([data-story="live"]) .speed-bar {
-            transform-origin: left;
-            /* As long as the build itself took. */
-            transition: scale var(--duration) linear 0.4s;
+            transition: width var(--duration) cubic-bezier(0.25, 1, 0.5, 1) 0.4s;
 
             .wall-tile:not([data-shown]) & {
-                scale: 0 1;
+                width: 0;
             }
         }
 

@@ -1,8 +1,6 @@
-// Takes the blog's pictures of the editor again, for when its look changes. The
-// ones of the extension come from extensions/scripts/generate-screenshots.ts,
-// which has to run first, and are only copied.
+// Takes the blog's pictures. Run extensions/scripts/generate-screenshots.ts first.
 //
-//     PRIVATE_JWT_SECRET=anything bun run build && bun run preview
+//     PUBLIC_SHARE=true PRIVATE_JWT_SECRET=anything bun run build && bun run preview
 //     node scripts/blog-screenshots.mjs http://localhost:4321
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";

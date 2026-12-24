@@ -11,9 +11,10 @@ import { projectRoot } from './utils';
 //   <language>-<n>-<slide>.png      1280x800, the size the Chrome Web Store asks for
 //   <language>-<n>-<slide>@2x.png   2560x1600, for the places that take a larger image
 //
-// The editor parts are real screenshots of a running C++ Here editor, so start one first
-// (`bun run dev` in frontend/) and pass its URL if it isn't the default:
+// The editor parts are real screenshots of a running C++ Here editor, so start one first, with the
+// sharing features that the public one has, and pass its URL if it isn't the default:
 //
+//   PUBLIC_SHARE=true bun run dev        (in frontend/)
 //   npm run generate-screenshots -- [editor URL]
 //
 // For each language, the script opens the editor with the solution in scripts/screenshots/solution.cpp,
@@ -273,6 +274,9 @@ async function openEditor(
   await page.waitForFunction(() => (window as { eventListenerLoaded?: boolean }).eventListenerLoaded === true, {
     timeout: 60_000,
   });
+  if (!(await page.$('svg.lucide-share-2'))) {
+    throw new Error('The editor has no share button: start it with PUBLIC_SHARE=true');
+  }
   // Astro's dev toolbar
   await page.addStyleTag({ content: 'astro-dev-toolbar { display: none !important; }' });
   return page;

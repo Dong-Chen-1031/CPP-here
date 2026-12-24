@@ -115,7 +115,7 @@ const others: Stat[] = [
                 </span>
             </dt>
             <dd
-                class="stat relative mt-4 text-[clamp(4rem,17vw,11rem)]"
+                class="stat relative mt-4 text-[clamp(4rem,17vw,11rem)] leading-none font-bold tracking-tighter whitespace-nowrap tabular-nums"
                 data-stat={lead.key}
                 data-format={lead.format}
             >
@@ -132,7 +132,7 @@ const others: Stat[] = [
                     {stat.label}
                 </dt>
                 <dd
-                    class="stat relative mt-4 text-[clamp(2.25rem,4.4vw,3.75rem)]"
+                    class="stat relative mt-4 text-[clamp(2.25rem,4.4vw,3.75rem)] leading-none font-bold tracking-tighter whitespace-nowrap tabular-nums"
                     data-stat={stat.key}
                     data-format={stat.format}
                 >
@@ -170,12 +170,8 @@ const others: Stat[] = [
         );
     }
 
-    .stat {
-        line-height: 1;
-        font-weight: 700;
-        letter-spacing: -0.05em;
-        white-space: nowrap;
-        font-variant-numeric: tabular-nums;
+    :global([data-story="live"]) .stat:not([data-ready]) {
+        visibility: hidden;
     }
     .stat :global(.wheel) {
         display: inline-block;
@@ -200,36 +196,78 @@ const others: Stat[] = [
     import { formatStat, type StatFormat } from "@/lib/statsFormat";
     import { privacyMode } from "@/lib/privacy";
 
-    /** Shows a number as wheels that roll from 0 to its digits. */
-    function roll(el: HTMLElement, text: string) {
-        const spoken = document.createElement("span");
-        spoken.className = "sr-only";
-        spoken.textContent = text;
-        const shown = document.createElement("span");
-        shown.ariaHidden = "true";
-        [...text].forEach((char, i) => {
-            if (!/\d/.test(char)) return shown.append(char);
-            const wheel = document.createElement("span");
-            wheel.className = "wheel";
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    class Wheels {
+        private shape?: string;
+        private digits: HTMLElement[] = [];
+        private rolled = instant;
+
+        constructor(
+            private readonly el: HTMLElement,
+            private text = el.textContent.trim(),
+        ) {
+            this.set(text);
+            el.dataset.ready = "";
+        }
+
+        set(text: string) {
+            this.text = text;
+            const shape = text.replace(/\d/g, "0");
+            if (shape !== this.shape) this.build(text);
+            else this.el.firstElementChild!.textContent = text;
+            this.shape = shape;
+            if (this.rolled) this.turn();
+        }
+
+        roll() {
+            this.rolled = true;
+            this.turn();
+        }
+
+        private turn() {
+            const digits = this.text.match(/\d/g) ?? [];
+            digits.forEach((digit, i) => {
+                this.digits[i].style.translate = `0 ${-10 * +digit}%`;
+            });
+        }
+
+        private build(text: string) {
+            const spoken = document.createElement("span");
+            spoken.className = "sr-only";
+            spoken.textContent = text;
+            const shown = document.createElement("span");
+            shown.ariaHidden = "true";
+            const before = this.digits;
+            const more = (text.match(/\d/g) ?? []).length - before.length;
+            this.digits = [];
+            [...text].forEach((char, i) => {
+                if (!/\d/.test(char)) return shown.append(char);
+                const digits =
+                    before[this.digits.length - more] ?? this.newWheel();
+                digits.style.transitionDelay = `${i * 70}ms`;
+                this.digits.push(digits);
+                const wheel = document.createElement("span");
+                wheel.className = "wheel";
+                wheel.appendChild(digits);
+                shown.appendChild(wheel);
+            });
+            this.el.replaceChildren(spoken, shown);
+            // Forces layout, or they would not roll from here.
+            this.el.getBoundingClientRect();
+        }
+
+        private newWheel() {
             const digits = document.createElement("span");
+            digits.style.translate = "0 0%";
             for (let n = 0; n <= 9; n++) {
                 const digit = document.createElement("span");
                 digit.style.display = "block";
                 digit.textContent = `${n}`;
                 digits.appendChild(digit);
             }
-            digits.style.transitionDelay = `${i * 70}ms`;
-            wheel.appendChild(digits);
-            shown.appendChild(wheel);
-            // Once it has been laid out at 0, or nothing would move.
-            digits.getBoundingClientRect();
-            requestAnimationFrame(() =>
-                requestAnimationFrame(() => {
-                    digits.style.translate = `0 ${-10 * +char}%`;
-                }),
-            );
-        });
-        el.replaceChildren(spoken, shown);
+            return digits;
+        }
     }
 
     async function getTotals(): Promise<Record<string, number | undefined>> {
@@ -238,28 +276,28 @@ const others: Stat[] = [
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
     }
-    const totals = getTotals().catch((error) => {
-        console.warn("Failed to refresh stats:", error);
-        return {} as Record<string, number | undefined>;
-    });
 
-    async function show(el: HTMLElement) {
-        const total = (await totals)[el.dataset.stat!];
-        roll(
-            el,
-            typeof total === "number"
-                ? formatStat(el.dataset.format as StatFormat, total)
-                : el.textContent.trim(),
-        );
-    }
-    for (const el of document.querySelectorAll<HTMLElement>("[data-stat]")) {
+    const stats = [
+        ...document.querySelectorAll<HTMLElement>("[data-stat]"),
+    ].map((el) => ({ el, wheels: new Wheels(el) }));
+    for (const { el, wheels } of stats) {
         const stop = inView(
             el,
             () => {
                 stop();
-                show(el);
+                wheels.roll();
             },
             { amount: 0.6 },
         );
     }
+    getTotals()
+        .then((totals) => {
+            for (const { el, wheels } of stats) {
+                const total = totals[el.dataset.stat!];
+                if (typeof total !== "number") continue;
+                const format = el.dataset.format as StatFormat;
+                wheels.set(formatStat(format, total));
+            }
+        })
+        .catch((error) => console.warn("Failed to refresh stats:", error));
 </script>

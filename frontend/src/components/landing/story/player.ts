@@ -1,6 +1,7 @@
 import type { Replayer } from "@rrweb/replay";
 import chineseBold from "@/assets/demo/fonts/chinese-bold.woff2?url";
 import chineseRegular from "@/assets/demo/fonts/chinese-regular.woff2?url";
+import { loaded, painted } from "@/lib/painted";
 
 interface Recording {
     touch?: boolean;
@@ -144,18 +145,19 @@ const STAND_INS = [
         `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url("${url}") format("woff2"); unicode-range: U+2E80-FFEF; }`,
 );
 
-function preloadFonts() {
-    if (!document.documentElement.lang.startsWith("zh")) return;
-    for (const url of [chineseRegular, chineseBold])
-        fetch(url, { priority: "low" }).catch(() => {});
-}
+const preloadFonts = () =>
+    document.documentElement.lang.startsWith("zh")
+        ? [chineseRegular, chineseBold].map((url) =>
+              fetch(url, { priority: "low" }),
+          )
+        : [];
 
-/** Downloads what load() needs. */
-export function preload(url: string) {
-    preloadFonts();
-    import("@rrweb/replay").catch(() => {});
-    getRecording(url, "low").catch(() => {});
-}
+export const preload = (url: string, priority?: RequestPriority) =>
+    Promise.allSettled([
+        import("@rrweb/replay"),
+        getRecording(url, priority),
+        ...preloadFonts(),
+    ]);
 
 class Layer {
     readonly element = document.createElement("div");
@@ -340,9 +342,12 @@ export class Player {
 
 /** Also used by scripts/demo/pictures.mjs. */
 export async function load(url: string, root: HTMLElement, scene: number) {
+    await painted;
     const [{ Replayer }, recording] = await Promise.all([
         import("@rrweb/replay"),
         getRecording(url),
+        // Any earlier, and the page never stops loading in Firefox.
+        loaded,
     ]);
     const player = new Player(Replayer, recording, root);
     await player.show(player.scenes[scene].start);

@@ -35,18 +35,8 @@ const languages = LOCALES.map((l) => ({
     </a>
 
     <div class="flex-1"></div>
-    <a
-        href={blogPath(lang)}
-        class={cn(
-            buttonVariants({ variant: "outline", size: "sm" }),
-            "mr-3 hover:bg-primary/80 max-sm:hidden",
-        )}
-    >
-        <NewspaperIcon />
-        <p class="ml-1">{t?.blog}</p>
-    </a>
     <LanguageMenu
-        client:load
+        client:painted
         label={t?.language ?? ""}
         current={findLocale(lang).code}
         links={languages}
@@ -56,11 +46,12 @@ const languages = LOCALES.map((l) => ({
         aria-label={t?.blog}
         title={t?.blog}
         class={cn(
-            buttonVariants({ variant: "outline", size: "icon-sm" }),
-            "mr-3 hover:bg-primary/80 max-[25rem]:mr-1.5 sm:hidden",
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "mr-3 hover:bg-primary/80 max-sm:size-7 max-sm:rounded-[min(var(--radius-md),12px)] max-[25rem]:mr-1.5",
         )}
     >
         <NewspaperIcon />
+        <p class="ml-1 max-sm:hidden">{t?.blog}</p>
     </a>
     <a
         href={PUBLIC_GITHUB_LINK}
