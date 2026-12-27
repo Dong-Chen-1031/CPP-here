@@ -101,14 +101,21 @@ const links: Record<SceneId, string> = {
             id={id}
         >
             <div class="story-copy">
-                <p class="mb-4 text-xs tracking-[0.25em] text-muted-foreground uppercase">
+                {/* <p class="mb-4 text-xs tracking-[0.25em] text-muted-foreground uppercase">
                     <span class="mr-1 tracking-widest">//</span>
                     {i + 1}. {t[id].step}
-                </p>
+                </p> */}
                 <h2 class="text-3xl leading-[1.1] font-bold tracking-tighter text-balance">
                     {t[id].heading}
                 </h2>
-                <p class="mt-4 text-muted-foreground">{t[id].description}</p>
+                <p class="mt-4 text-muted-foreground">
+                    {t[id].description.split("\n").map((line, i) => (
+                        <>
+                            {line}
+                            <br />
+                        </>
+                    ))}
+                </p>
                 <div class="mt-6 flex min-h-9 flex-wrap items-center gap-x-6 gap-y-4">
                     {id === "import" && (
                         <a

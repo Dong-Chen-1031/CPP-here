@@ -92,11 +92,11 @@ html {
     margin-left: calc(var(--story-width) / -2);
 }
 
-.story-stage [data-recording] {
+/*.story-stage [data-recording] {
     box-shadow:
         0 -6px 30px oklch(1 0 0 / 0.12),
         0 -8px 60px oklch(1 0 0 / 0.1);
-}
+}*/
 
 @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
     [data-story="live"] {
@@ -119,7 +119,9 @@ html {
 
 /* Break only at punctuation. */
 .story-copy h2:is(:lang(zh), :lang(ja)),
+.story-copy h2 + p:is(:lang(zh), :lang(ja)),
 .hero-tagline:is(:lang(zh), :lang(ja)) {
     word-break: keep-all;
     overflow-wrap: anywhere;
+    text-wrap: balance;
 }
