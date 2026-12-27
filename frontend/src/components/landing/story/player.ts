@@ -337,6 +337,7 @@ export class Player {
         this.turn++;
         this.shown?.destroy();
         this.next?.destroy();
+        this.shown = this.next = undefined;
     }
 }
 

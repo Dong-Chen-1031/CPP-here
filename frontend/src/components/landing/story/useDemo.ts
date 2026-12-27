@@ -45,7 +45,14 @@ export function useDemo(
     );
     const skip = useCallback((scene: number) => go(scene, true), [go]);
 
-    useEffect(() => () => demo?.destroy(), [demo]);
+    useEffect(() => {
+        if (!demo) return;
+        return () => {
+            demo.destroy();
+            // Fast Refresh runs the effects again, with the same player.
+            there.current = false;
+        };
+    }, [demo]);
 
     useEffect(() => {
         const show = (share: number) =>
