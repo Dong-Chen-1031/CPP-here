@@ -1,7 +1,7 @@
 {
     "meta": {
         "title": "線上 C++ 編譯器，專為競賽程式設計打造 | C++ Here",
-        "description": "免費、開源的線上 C++ 編譯器，專為競賽程式設計打造。將 C++ 編譯為 WebAssembly，直接在瀏覽器中執行測資。免安裝、免登入。"
+        "description": "免費、開源的線上 C++ 編譯器，專為競賽程式設計打造。支援語言伺服器，直接在瀏覽器中執行測資。免安裝、免登入。"
     },
     "header": {
         "openEditor": "立即開啟",
@@ -12,20 +12,20 @@
     "hero": {
         "title": "新世代的",
         "title2": "線上 C++ 編譯器",
-        "tagline": "專為競賽程式設計打造：{{import}}範例測資、邊{{write}}邊檢查、{{compile}}、{{test}}，{{local}}。",
+        "tagline": "專為競賽程式設計打造：{{import}}、{{write}}、{{compile}}、{{test}}，{{local}}。",
         "terms": {
-            "import": "匯入",
-            "write": "寫",
+            "import": "匯入範例測資",
+            "write": "編寫",
             "compile": "編譯",
             "test": "測試",
-            "local": "全在你的裝置上完成"
+            "local": "全在瀏覽器內完成"
         },
         "startCoding": "立即開啟",
         "starOnGithub": "在 GitHub 上 Star"
     },
     "story": {
         "problem": {
-            "title": "累加和"
+            "title": "Prefix Sums"
         },
         "controls": {
             "label": "示範步驟",
@@ -38,33 +38,33 @@
         },
         "import": {
             "step": "匯入",
-            "heading": "範例測資，一鍵帶進來",
-            "description": "在題目頁按一下瀏覽器擴充功能，所有範例測資就會出現在編輯器裡。支援 Codeforces、AtCoder、CSES 等超過 100 個平台。",
+            "heading": "範例測資，一鍵匯入",
+            "description": "點擊瀏覽器擴充功能，自動匯入所有範例測資。\n支援 Zerojudge、TIOJ、Codeforces、AtCoder、CSES 等超過 100 個平台。",
             "link": "擴充功能怎麼用"
         },
         "write": {
-            "step": "寫",
-            "heading": "邊寫，邊抓語法錯誤",
-            "description": "真正的 clangd 就跑在你的瀏覽器裡。它會照實際型別給出補全建議，少一個分號也會立刻畫出紅線，不用等到編譯才知道。",
-            "link": "clangd 怎麼搬進瀏覽器"
+            "step": "編寫",
+            "heading": "智慧補全，即時除錯",
+            "description": "最強大的語言伺服器 clangd 在瀏覽器中運行。\n提供補全建議、錯誤標註、懸停提示等功能。",
+            "link": "clangd 怎麼搬進瀏覽器？"
         },
         "compile": {
             "step": "編譯",
-            "heading": "編譯，也在瀏覽器裡完成",
-            "description": "Clang 直接在你的裝置上執行，不用排隊等伺服器。裝置比較慢的時候，會自動改由伺服器編譯。",
-            "link": "瀏覽器內編譯器的原理"
+            "heading": "編譯，也在瀏覽器內完成",
+            "description": "透過瀏覽器內 Clang，提供極快的編譯速度。\n裝置比較慢的時候，會自動改由伺服器編譯，確保永遠提供最快的編譯速度。",
+            "link": "編譯器怎麼搬進瀏覽器？"
         },
         "test": {
             "step": "測試",
-            "heading": "編譯器看不出來的錯，測資抓得到",
-            "description": "一次跑完所有測資，答錯就逐行比對預期與實際輸出。這題的第 3 筆加總超出了 int 的範圍，改成 long long 就全部通過。",
-            "link": "自己試試看"
+            "heading": "自動比對測資，輕鬆除錯",
+            "description": "一鍵執行所有測資，自動比對並標示錯誤。",
+            "link": "立即嘗試"
         },
         "local": {
-            "step": "全在本機",
-            "heading": "全程都沒離開你的裝置",
-            "description": "打開隱私模式，程式碼和使用紀錄都不會傳出去；斷開網路，也一樣能編譯和執行。編譯器只需要先下載一次，約 17 MB。",
-            "link": "隱私模式做了什麼"
+            "step": "隱私",
+            "heading": "極致隱私，一鍵開啟",
+            "description": "開啟隱私模式，從撰寫、編譯到執行，全程都在瀏覽器內完成。透過 CSP 強制執行，沒有任何資料離開你的裝置。",
+            "link": "隱私模式是什麼？"
         }
     },
     "wall": {
@@ -72,24 +72,24 @@
         "heading": "解題會用到的",
         "subheading": "都準備好了",
         "format": {
-            "title": "一鍵排好程式碼",
-            "description": "clang-format 也在你的瀏覽器裡執行。Google、LLVM、Microsoft 等 7 種風格任你選，或直接按 Shift + Alt + F。"
+            "title": "一鍵整理程式碼",
+            "description": "ClangFormat 也在你的瀏覽器裡執行。按下按鈕或 Shift + Alt + F 一鍵完成整理，Google、LLVM、Microsoft 等 7 種風格自由選擇。"
         },
         "version": {
             "title": "C++98 到 C++23",
             "description": "選擇和評測系統相同的版本。"
         },
         "errors": {
-            "title": "編譯失敗的原因，說清楚",
-            "description": "錯誤會自動跳出來，直接顯示在出錯的那一行下面，不用自己對照行號。"
+            "title": "編譯錯誤，清楚顯示",
+            "description": "編譯錯誤會自動跳出來，直接顯示在出錯的那一行下面，不用自己研讀錯誤訊息。"
         },
         "speed": {
-            "title": "再編譯一次，只要一瞬間",
-            "description": "標頭檔只編譯一次就存起來，編譯器也會趁你讀題時先暖機。",
-            "before": "之前",
-            "now": "現在",
+            "title": "自動預熱，瞬間編譯",
+            "description": "透過智慧標頭檔預編譯系統，編譯可在轉瞬間完成。",
+            "before": "未預熱",
+            "now": "已預熱",
             "unit": "{{ms}} 毫秒",
-            "note": "使用 <iostream> 的 Hello World，在瀏覽器內編譯。4 核心 Chromium、C++17、暖機之後。",
+            "note": "使用 <iostream> 的 Hello World，在瀏覽器內編譯。4 核心 Chromium、C++17。",
             "link": "我們怎麼加速的"
         },
         "share": {
@@ -98,17 +98,17 @@
         },
         "platforms": {
             "title": "100+ 個平台",
-            "description": "瀏覽器擴充功能可以從 Codeforces、AtCoder、CSES、USACO、SPOJ、Kattis 等平台匯入測資。"
+            "description": "瀏覽器擴充功能可以從 Zerojudge、TIOJ、Codeforces、AtCoder、CSES 等超過 100 個平台匯入測資。"
         },
         "open": {
             "title": "開源、免費",
-            "description": "MIT 授權，沒有廣告，也不用帳號。歡迎閱讀原始碼，或幫忙翻譯成你的語言。",
+            "description": "MIT 授權，開源，免費。歡迎閱讀原始碼，或幫忙翻譯成你的語言。",
             "github": "在 GitHub 上 Star",
             "crowdin": "到 Crowdin 翻譯"
         },
         "devices": {
             "title": "手機、平板、電腦都能用",
-            "description": "編輯器會配合你的螢幕。在手機上，測資和結果會從下方滑出來。打開網頁就能寫，什麼都不用安裝。"
+            "description": "編輯器能配合任何螢幕尺寸。在手機上，測資和結果會從下方滑出來。打開網頁就能寫，什麼都不用安裝。"
         }
     },
     "extension": {
@@ -133,7 +133,7 @@
     "posts": {
         "label": "部落格",
         "heading": "背後的原理",
-        "subheading": "寫給你看",
+        "subheading": "都在這裡",
         "all": "所有文章"
     },
     "cta": {
@@ -147,7 +147,7 @@
     },
     "faq": {
         "label": "常見問題",
-        "heading": "有疑問嗎？",
+        "heading": "有疑問嗎",
         "subheading": "這裡有解答",
         "groups": {
             "start": {
