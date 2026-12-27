@@ -15,6 +15,7 @@ import { rehypeScrollTables } from "./scripts/rehype-scroll-tables.mjs";
 import { locales } from "./scripts/locales.mjs";
 import { codeBlocks } from "./scripts/code-blocks.mjs";
 import { serviceWorker } from "./scripts/service-worker.mjs";
+import { fixContentHang } from "./scripts/fix-content-hang.mjs";
 import { posthogSourcemaps } from "./scripts/posthog-sourcemaps.mjs";
 
 const isProd = process.env.NODE_ENV === "production";
@@ -90,7 +91,13 @@ export default defineConfig({
         // }),
     ],
     vite: {
-        plugins: [tailwindcss(), toolchainId(), clangdId(), locales()],
+        plugins: [
+            tailwindcss(),
+            toolchainId(),
+            clangdId(),
+            locales(),
+            fixContentHang(),
+        ],
         worker: { format: "es" },
         optimizeDeps: {
             include: ["react-dom/client"],
