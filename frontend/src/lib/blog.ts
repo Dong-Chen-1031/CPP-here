@@ -35,6 +35,14 @@ export function postPath(post: Post): string {
     return blogPath(locale.path, slug);
 }
 
+export async function postHref(
+    lang: string | undefined,
+    slug: string,
+): Promise<string> {
+    const post = (await getPosts(lang)).find((p) => splitId(p).slug === slug);
+    return post ? postPath(post) : blogPath(lang);
+}
+
 export function rssPath(lang: string | undefined): string {
     return `${blogPath(lang)}rss.xml`;
 }

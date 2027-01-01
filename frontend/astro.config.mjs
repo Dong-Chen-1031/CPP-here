@@ -16,6 +16,7 @@ import { locales } from "./scripts/locales.mjs";
 import { codeBlocks } from "./scripts/code-blocks.mjs";
 import { serviceWorker } from "./scripts/service-worker.mjs";
 import { packageFonts } from "./scripts/package-fonts.mjs";
+import { fixContentHang } from "./scripts/fix-content-hang.mjs";
 import { posthogSourcemaps } from "./scripts/posthog-sourcemaps.mjs";
 
 const isProd = process.env.NODE_ENV === "production";
@@ -54,6 +55,16 @@ export default defineConfig({
                 },
             },
         },
+        {
+            name: "client-painted",
+            hooks: {
+                "astro:config:setup": ({ addClientDirective }) =>
+                    addClientDirective({
+                        name: "painted",
+                        entrypoint: "./src/lib/clientPainted.ts",
+                    }),
+            },
+        },
         // Before mdx(), so it renders the code blocks in .mdx posts too.
         codeBlocks(),
         mdx(),
@@ -81,7 +92,13 @@ export default defineConfig({
         // }),
     ],
     vite: {
-        plugins: [tailwindcss(), toolchainId(), clangdId(), locales()],
+        plugins: [
+            tailwindcss(),
+            toolchainId(),
+            clangdId(),
+            locales(),
+            fixContentHang(),
+        ],
         worker: { format: "es" },
         optimizeDeps: {
             include: ["react-dom/client", "zstddec/stream"],
@@ -201,6 +218,13 @@ export default defineConfig({
                 optional: true,
                 url: true,
                 default: "https://github.com/Dong-Chen-1031/CPP-here",
+            }),
+            PUBLIC_OG_ORIGIN: envField.string({
+                context: "server",
+                access: "public",
+                optional: true,
+                url: true,
+                default: "https://cpp.doong.me",
             }),
             PUBLIC_POSTHOG_PROJECT_TOKEN: envField.string({
                 context: "client",

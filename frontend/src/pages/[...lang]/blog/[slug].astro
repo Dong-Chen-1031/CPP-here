@@ -1,4 +1,5 @@
 ---
+import { getOgImage } from "@/lib/ogImage";
 import { render } from "astro:content";
 import { ArrowLeftIcon } from "@lucide/astro";
 import Layout from "@/layouts/Layout.astro";
@@ -57,7 +58,7 @@ const alternates = [
 
 const canonical = postPath(post);
 const url = new URL(canonical, Astro.site).href;
-const ogImage = photo ?? "/og-image.png";
+const ogImage = photo ?? getOgImage(locale.code).src;
 const structuredData = jsonLd({
     "@type": "BlogPosting",
     headline: title,

@@ -1,102 +1,140 @@
 {
     "meta": {
         "title": "線上 C++ 編譯器，專為競賽程式設計打造 | C++ Here",
-        "description": "免費、開源的線上 C++ 編譯器，專為競賽程式設計打造。將 C++ 編譯為 WebAssembly，直接在瀏覽器中執行測資。免安裝、免登入。"
+        "description": "免費、開源的線上 C++ 編譯器，專為競賽程式設計打造。支援語言伺服器，直接在瀏覽器中執行測資。免安裝、免登入。"
     },
     "header": {
         "openEditor": "立即開啟",
+        "blog": "部落格",
         "github": "GitHub",
         "language": "語言"
     },
     "hero": {
         "title": "新世代的",
         "title2": "線上 C++ 編譯器",
-        "description": "一個開源、輕量但強大的線上 C++ 編譯器，專為競賽程式設計而生",
+        "tagline": "專為競賽程式設計打造：{{import}}、{{write}}、{{compile}}、{{test}}，{{local}}。",
+        "terms": {
+            "import": "匯入範例測資",
+            "write": "編寫",
+            "compile": "編譯",
+            "test": "測試",
+            "local": "全在瀏覽器內完成"
+        },
         "startCoding": "立即開啟",
-        "starOnGithub": "在 GitHub 上 Star",
-        "imageAlt": "C++ Here 線上編譯器以三筆測資執行 Hello World 程式"
+        "starOnGithub": "在 GitHub 上 Star"
     },
-    "features": {
-        "label": "功能",
-        "heading": "功能齊全",
-        "subheading": "卻不臃腫",
-        "description": "瀏覽器，就是你的開發環境",
-        "list": [
-            {
-                "title": "WebAssembly 技術",
-                "description": "將 C++ 程式碼編譯為 WebAssembly，並直接在瀏覽器中執行 —— 快速，且沒有資源限制。"
-            },
-            {
-                "title": "錯誤高亮提示",
-                "description": "解析編譯器錯誤並標示在發生錯誤的確切行數 —— 清楚、可立即處理的診斷訊息，沒有多餘雜訊。"
-            },
-            {
-                "title": "內建測資系統",
-                "description": "定義、執行並並排比較多筆測資。依照競賽選手真正的工作方式而設計。"
-            },
-            {
-                "title": "自動程式碼格式化",
-                "description": "整合 Clang-format。一個快捷鍵就能保持一致的程式碼風格 —— 並支援多種風格預設。"
-            },
-            {
-                "title": "多語言支援",
-                "description": "完整支援英文與繁體中文，更多語言即將推出。歡迎到 <a href='https://crowdin.com/project/cpp-here' class='underline hover:text-foreground transition' target='_blank' rel='noopener noreferrer'>Crowdin</a> 協助翻譯！"
-            },
-            {
-                "title": "程式碼補全",
-                "description": "針對 STL 容器與演算法提供情境感知的建議 —— 更快地寫 C++，不打斷思緒。"
-            },
-            {
-                "title": "任何螢幕，任何裝置",
-                "description": "介面能無縫適應各種螢幕尺寸。在任何螢幕、任何裝置上都能使用，隨時隨地舒適地寫程式。"
-            },
-            {
-                "title": "安全，從設計開始",
-                "description": "Cloudflare Turnstile 阻擋機器人。每次編譯都在隔離、一次性的 Docker 容器中執行 —— 預設即安全。"
-            },
-            {
-                "title": "一鍵分享",
-                "description": "只要一個連結，就能分享你的程式碼、測資、輸入與結果 —— 即時完成，無需任何設定。"
-            }
-        ],
-        "openSourceLabel": "開源、免費",
-        "openSourceDescription": "審查它、Fork 它、發布它。MIT 授權。",
-        "starGithub": "在 GitHub 上 Star →"
+    "story": {
+        "problem": {
+            "title": "Prefix Sums"
+        },
+        "controls": {
+            "label": "示範步驟",
+            "play": "播放",
+            "pause": "暫停",
+            "replay": "重播",
+            "previous": "上一段",
+            "next": "下一段",
+            "offline": "網路已中斷"
+        },
+        "import": {
+            "step": "匯入",
+            "heading": "範例測資，一鍵匯入",
+            "description": "點擊瀏覽器擴充功能，自動匯入所有範例測資。\n支援 Zerojudge、TIOJ、Codeforces、AtCoder、CSES 等超過 100 個平台。",
+            "link": "擴充功能怎麼用"
+        },
+        "write": {
+            "step": "編寫",
+            "heading": "智慧補全，即時除錯",
+            "description": "最強大的語言伺服器 clangd 在瀏覽器中運行。\n提供補全建議、錯誤標註、懸停提示等功能。",
+            "link": "clangd 怎麼搬進瀏覽器？"
+        },
+        "compile": {
+            "step": "編譯",
+            "heading": "編譯，也在瀏覽器內完成",
+            "description": "透過瀏覽器內 Clang，提供極快的編譯速度。\n裝置比較慢的時候，會自動改由伺服器編譯，確保永遠提供最快的編譯速度。",
+            "link": "編譯器怎麼搬進瀏覽器？"
+        },
+        "test": {
+            "step": "測試",
+            "heading": "自動比對測資，輕鬆除錯",
+            "description": "一鍵執行所有測資，自動比對並標示錯誤。",
+            "link": "立即嘗試"
+        },
+        "local": {
+            "step": "隱私",
+            "heading": "極致隱私，一鍵開啟",
+            "description": "開啟隱私模式，從撰寫、編譯到執行，全程都在瀏覽器內完成。透過 CSP 強制執行，沒有任何資料離開你的裝置。",
+            "link": "隱私模式是什麼？"
+        }
+    },
+    "wall": {
+        "label": "還有這些",
+        "heading": "解題會用到的",
+        "subheading": "都準備好了",
+        "format": {
+            "title": "一鍵整理程式碼",
+            "description": "ClangFormat 也在你的瀏覽器裡執行。按下按鈕或 Shift + Alt + F 一鍵完成整理，Google、LLVM、Microsoft 等 7 種風格自由選擇。"
+        },
+        "version": {
+            "title": "C++98 到 C++23",
+            "description": "選擇和評測系統相同的版本。"
+        },
+        "errors": {
+            "title": "編譯錯誤，清楚顯示",
+            "description": "編譯錯誤會自動跳出來，直接顯示在出錯的那一行下面，不用自己研讀錯誤訊息。"
+        },
+        "speed": {
+            "title": "自動預熱，瞬間編譯",
+            "description": "透過智慧標頭檔預編譯系統，編譯可在轉瞬間完成。",
+            "before": "未預熱",
+            "now": "已預熱",
+            "unit": "{{ms}} 毫秒",
+            "note": "使用 <iostream> 的 Hello World，在瀏覽器內編譯。4 核心 Chromium、C++17。",
+            "link": "我們怎麼加速的"
+        },
+        "share": {
+            "title": "一個連結，全部分享",
+            "description": "程式碼、測資、輸入和輸出都包含在內。打開連結的人可以選擇要接收哪些。"
+        },
+        "platforms": {
+            "title": "100+ 個平台",
+            "description": "瀏覽器擴充功能可以從 Zerojudge、TIOJ、Codeforces、AtCoder、CSES 等超過 100 個平台匯入測資。"
+        },
+        "open": {
+            "title": "開源、免費",
+            "description": "MIT 授權，開源，免費。歡迎閱讀原始碼，或幫忙翻譯成你的語言。",
+            "github": "在 GitHub 上 Star",
+            "crowdin": "到 Crowdin 翻譯"
+        },
+        "devices": {
+            "title": "手機、平板、電腦都能用",
+            "description": "編輯器能配合任何螢幕尺寸。在手機上，測資和結果會從下方滑出來。打開網頁就能寫，什麼都不用安裝。"
+        }
     },
     "extension": {
-        "label": "瀏覽器擴充",
-        "heading1": "一鍵匯入",
-        "heading2": "所有測資",
-        "title": "不再複製貼上",
-        "description": "透過我們的擴充功能，直接從瀏覽器匯入測資。支援超過 100 個競賽程式平台。",
-        "learnMore": "了解更多",
         "addToChrome": "加到 Chrome",
         "addToEdge": "加到 Edge",
-        "addToFirefox": "加到 Firefox",
-        "sourceCode": "原始碼",
-        "demoDialog": {
-            "title": "已收到來自擴充功能的測資",
-            "description": "{{problem}} 的測資已收到。你想要覆寫現有測資，還是插入新的測資？",
-            "cancel": "取消",
-            "overwrite": "覆寫",
-            "insert": "插入"
-        }
+        "addToFirefox": "加到 Firefox"
     },
     "stats": {
         "label": "數據",
         "heading": "真實數據",
         "subheading": "真實使用",
-        "compilations": "總編譯次數",
-        "compilationsDescription": "直接在瀏覽器中編譯並執行的 C++ 程式數量。",
-        "linesCompiled": "編譯總行數",
-        "lineCompiledDescription": "經由 WebAssembly 流程處理的 C++ 程式碼行數。",
-        "wasmCompiled": "總編譯大小",
-        "wasmCompiledDescription": "使用者提交並編譯的原始碼總大小。",
-        "totalTimeCompiled": "編譯總時長",
-        "totalTimeCompiledDescription": "所有使用者累計花費在編譯上的 CPU 時間。",
         "programsRun": "執行次數",
-        "programsRunDescription": "編譯好的程式被執行的總次數",
+        "programsRunDescription": "每跑一筆測資就算一次。",
+        "compilations": "總編譯次數",
+        "compilationsDescription": "在瀏覽器和伺服器上編譯過的程式。",
+        "linesCompiled": "編譯總行數",
+        "linesCompiledDescription": "編譯器讀過的 C++ 程式碼。",
+        "wasmCompiled": "總編譯大小",
+        "wasmCompiledDescription": "編譯出來的 WebAssembly。",
         "privacyNote": "因為隱私模式，數字可能不是最新資料。"
+    },
+    "posts": {
+        "label": "部落格",
+        "heading": "背後的原理",
+        "subheading": "都在這裡",
+        "all": "所有文章"
     },
     "cta": {
         "label": "讓我們開始吧",
@@ -109,82 +147,151 @@
     },
     "faq": {
         "label": "常見問題",
-        "heading": "有疑問嗎？",
+        "heading": "有疑問嗎",
         "subheading": "這裡有解答",
-        "list": [
-            {
-                "question": "C++ Here 是免費的嗎？",
-                "answer": "是的。C++ Here 完全免費，沒有廣告、沒有付費方案，也沒有功能限制。完整原始碼以 MIT 授權公開在 GitHub 上。"
+        "groups": {
+            "start": {
+                "title": "開始使用",
+                "list": {
+                    "about": {
+                        "question": "C++ Here 是什麼？",
+                        "answer": "C++ Here 是一個免費、開源的線上 C++ 編譯器與編輯器，專為競賽程式設計打造。你可以匯入題目的範例測資，在 clangd 的即時錯誤提示和補全下撰寫 C++，再編譯並一次跑完所有測資，全部都在瀏覽器裡完成。"
+                    },
+                    "run": {
+                        "question": "如何用 C++ Here 線上執行 C++ 程式？",
+                        "answer": "打開編輯器，撰寫或貼上程式碼，在測資中填入輸入，然後按 Ctrl + Enter（macOS 為 ⌘ + Enter）。程式碼會被編譯成 WebAssembly，幾秒內輸出就會顯示在測資旁邊。"
+                    },
+                    "install": {
+                        "question": "需要安裝軟體或註冊帳號嗎？",
+                        "answer": "不需要。不用下載任何東西，也不用註冊或登入。用任何現代瀏覽器打開編輯器，就能馬上開始寫 C++。"
+                    },
+                    "devices": {
+                        "question": "可以在手機或平板上使用嗎？",
+                        "answer": "可以。編輯器會自動適應各種螢幕尺寸，你可以在 iPhone、iPad、Android 手機、Chromebook，或任何有現代瀏覽器的裝置上撰寫和運行 C++。"
+                    },
+                    "competitive": {
+                        "question": "C++ Here 適合用來練習競賽程式嗎？",
+                        "answer": "適合，它就是為此而設計的。多筆測資、可調整的時間限制、bits/stdc++.h 支援，以及一個快捷鍵就能格式化，都符合你在 Codeforces、AtCoder、CSES 等線上評測系統解題的習慣，而且不用在本機設定 IDE。"
+                    },
+                    "files": {
+                        "question": "可以開啟或下載自己的 .cpp 檔嗎？",
+                        "answer": "可以。「上傳」能開啟你裝置上的 .cpp、.cc、.cxx、.c、.h、.hpp 和 .txt 檔，「下載」會把編輯器裡的程式碼存成 main.cpp。目前只支援單一檔案，不能建立有多個原始碼檔的專案。"
+                    }
+                }
             },
-            {
-                "question": "需要安裝軟體或註冊帳號嗎？",
-                "answer": "不需要。不用下載任何東西，也不用註冊或登入。用任何現代瀏覽器打開編輯器，就能馬上開始寫 C++。"
+            "write": {
+                "title": "寫程式與測資",
+                "list": {
+                    "import": {
+                        "question": "可以自動從 Codeforces 或 AtCoder 匯入測資嗎？",
+                        "answer": "可以。安裝 C++ Here 的 Chrome、Edge 或 Firefox 擴充功能，在題目頁按一下，就能匯入範例測資。支援 Codeforces、AtCoder、CSES 等超過 100 個競賽程式平台。"
+                    },
+                    "input": {
+                        "question": "要怎麼輸入資料給程式？",
+                        "answer": "把輸入內容填進測資即可。cin、scanf、getline 等標準輸入函式會從測資讀取，就跟在線上評測系統（Online Judge）上從 stdin 讀取一樣。你可以新增任意數量的測資，並一次全部運行。"
+                    },
+                    "compare": {
+                        "question": "答案是怎麼比對的？",
+                        "answer": "逐行比對。行尾的空白，以及開頭和結尾的空行都會忽略，其餘必須完全相同。答錯時可以展開差異，看到是哪幾行、哪幾個字不一樣。沒有填預期輸出的測資只會運行，不會判定對錯。"
+                    },
+                    "verdicts": {
+                        "question": "超時、記憶體超過上限、執行期錯誤分別是什麼意思？",
+                        "answer": "超時（TLE）是程式跑得比設定中的時間限制還久，所以被停止。記憶體超過上限（MLE）是程式需要的記憶體超過 512 MB。執行期錯誤（RE）則是程式中途當掉，例如 assert 失敗或遞迴太深。每筆測資各有自己的結果，其中一筆當掉也不會影響其他筆。"
+                    },
+                    "completion": {
+                        "question": "即時錯誤提示和自動補全是怎麼來的？",
+                        "answer": "來自 clangd，許多桌面編輯器用的也是這個語言伺服器。它直接在你的瀏覽器裡執行，邊打字邊檢查，並提供自動補全、滑鼠懸停說明和跳到定義。需要下載約 9 MB，不必先下載瀏覽器內編譯器。少於 4 核心或 4 GB 記憶體的裝置預設關閉，你可以在設定中開啟或關閉。"
+                    },
+                    "format": {
+                        "question": "如何格式化 C++ 程式碼？",
+                        "answer": "按 Shift + Alt + F（macOS 為 Shift + Option + F）即可用 clang-format 格式化程式碼。你可以在設定中選擇 LLVM、Google、Chromium、Mozilla、WebKit、Microsoft 或 GNU 格式化風格，並調整 Tab 寬度。"
+                    },
+                    "share": {
+                        "question": "可以把程式碼分享給別人嗎？",
+                        "answer": "可以。點選「分享」就會產生一個連結，內容包含你的程式碼、測資、輸入和輸出。打開連結的人可以選擇要接收哪些，很適合用來求助或講解解法。隱私模式下無法使用分享。"
+                    }
+                }
             },
-            {
-                "question": "支援哪些 C++ 版本？",
-                "answer": "你可以在編輯器的版本選單中選擇 C++98、C++14、C++17、C++20 或 C++23，預設為 C++17。"
+            "compile": {
+                "title": "編譯與執行",
+                "list": {
+                    "versions": {
+                        "question": "支援哪些 C++ 版本？",
+                        "answer": "你可以在編輯器的版本選單中選擇 C++98、C++14、C++17、C++20 或 C++23，預設為 C++17。"
+                    },
+                    "compiler": {
+                        "question": "C++ Here 使用哪個編譯器？",
+                        "answer": "C++ Here 使用 Clang 和 libc++ 標準函式庫，把你的程式碼編譯成 WebAssembly。Clang 下載完成後（約 17 MB），就會直接在你的瀏覽器裡執行；在那之前，或是裝置比較慢的時候，會改由伺服器編譯。你可以在設定中選擇。"
+                    },
+                    "bits": {
+                        "question": "可以使用 #include <bits/stdc++.h> 嗎？",
+                        "answer": "可以。雖然 Clang 原本不提供 bits/stdc++.h，在 C++ Here 上一樣能用。它已針對每個 C++ 版本預先編譯，所以開頭寫 #include <bits/stdc++.h> 的程式，編譯速度會快 2 到 3 倍。"
+                    },
+                    "judge": {
+                        "question": "在這裡通過，送到評測系統就一定會過嗎？",
+                        "answer": "大多會，但不保證。C++ Here 使用 Clang 和 libc++，而許多評測系統用的是 GCC。在 WebAssembly 中 long 只有 32 位元，大數字請用 long long。只有 GCC 才有的函式庫（例如 pb_ds）無法使用。你的裝置也可能比評測機快或慢，時間請多留一點餘裕。"
+                    },
+                    "limits": {
+                        "question": "時間和記憶體限制是多少？",
+                        "answer": "每次運行預設有 10 秒的時間限制，可以在設定中調整或關閉。程式最多可使用 512 MB 記憶體（其中堆疊 8 MB），輸出上限為 32 MB。編譯本身也有時限，伺服器上是 30 秒，瀏覽器內是 180 秒。"
+                    },
+                    "faster": {
+                        "question": "為什麼 C++ Here 比其他線上 C++ 編譯器快？",
+                        "answer": "大多數線上編譯器會在共用的伺服器上執行你的程式，你得排隊等待。C++ Here 直接在你的裝置上執行，在大部分電腦上連編譯也是，所以都不受伺服器負載影響。標頭檔只編譯一次就會存起來，在我們的測試中，使用 <iostream> 的 Hello World 編譯時間從 1467 毫秒縮短到 101 毫秒。"
+                    },
+                    "first": {
+                        "question": "為什麼第一次編譯比較慢？",
+                        "answer": "第一次使用時，瀏覽器要下載編譯器（約 17 MB），並準備好你用到的標頭檔。兩者都會存起來，之後的編譯就能略過這些步驟，關掉網頁再回來也一樣。在自動模式下，下載期間會先由伺服器幫你編譯。"
+                    },
+                    "server": {
+                        "question": "什麼時候會在伺服器上編譯？",
+                        "answer": "預設的自動模式下，在瀏覽器內編譯器下載完成之前，以及裝置少於 4 核心或 4 GB 記憶體時，會由伺服器編譯。你也可以在設定中指定一律使用瀏覽器或伺服器。不管在哪裡編譯，編譯好的程式都是在你的瀏覽器裡執行。"
+                    },
+                    "unsupported": {
+                        "question": "瀏覽器內編譯有什麼限制？",
+                        "answer": "不支援 C++ 例外（try、throw）、setjmp、longjmp 和 signal。程式碼用到例外時，編輯器會詢問你要不要改由伺服器編譯，隱私模式除外。另外也需要較新的瀏覽器，Safari 需為 16.4 以上。"
+                    }
+                }
             },
-            {
-                "question": "可以使用 #include <bits/stdc++.h> 嗎？",
-                "answer": "可以。雖然 Clang 原本不提供 bits/stdc++.h，在 C++ Here 上一樣能用。它已針對每個 C++ 版本預先編譯，所以開頭寫 #include <bits/stdc++.h> 的程式，編譯速度會快 2 到 3 倍。"
+            "privacy": {
+                "title": "隱私與離線",
+                "list": {
+                    "safe": {
+                        "question": "在 C++ Here 上執行程式安全嗎？",
+                        "answer": "安全。你的程式在瀏覽器的 WebAssembly 沙盒中執行，無法存取你的檔案或系統。在瀏覽器內編譯時，程式碼不會離開你的裝置；在伺服器編譯時，則會在隔離、一次性且無法連網的容器中進行，並由 Cloudflare Turnstile 阻擋機器人。"
+                    },
+                    "offline": {
+                        "question": "沒有網路也能用嗎？",
+                        "answer": "可以。瀏覽器內編譯器下載完成後，就算斷網也能打開編輯器、編譯和運行測資。匯入測資、分享，以及在伺服器編譯則需要網路。"
+                    },
+                    "privacy": {
+                        "question": "隱私模式做了什麼？",
+                        "answer": "讓所有東西都留在你的裝置上。程式碼一律在瀏覽器內編譯，分享和使用統計都會關閉，並透過 CSP（Content Security Policy）讓瀏覽器擋下所有連線，只留下載網站和編譯器所需的部分。"
+                    },
+                    "saved": {
+                        "question": "程式碼會自動儲存嗎？",
+                        "answer": "會。你的程式碼、測資和設定會自動儲存在瀏覽器的本機儲存空間，下次回來時都還在。不過這些資料只存在這台裝置的這個瀏覽器上，重要的程式碼請另外備份。"
+                    }
+                }
             },
-            {
-                "question": "要怎麼輸入資料給程式？",
-                "answer": "把輸入內容填進測資即可。cin、scanf、getline 等標準輸入函式會從測資讀取，就跟在線上評測系統（Online Judge）上從 stdin 讀取一樣。你可以新增任意數量的測資，並一次全部運行。"
-            },
-            {
-                "question": "C++ Here 適合用來練習競賽程式嗎？",
-                "answer": "適合，它就是為此而設計的。多筆測資、可調整的時間限制、bits/stdc++.h 支援，以及一個快捷鍵就能格式化，都符合你在 Codeforces、AtCoder、CSES 等線上評測系統解題的習慣，而且不用在本機設定 IDE。"
-            },
-            {
-                "question": "時間和記憶體限制是多少？",
-                "answer": "每次運行預設有 10 秒的時間限制，可以在設定中調整或關閉。程式最多可使用 512 MB 記憶體（其中堆疊 8 MB），輸出上限為 32 MB。編譯本身超過 30 秒會逾時。"
-            },
-            {
-                "question": "可以在手機或平板上使用嗎？",
-                "answer": "可以。編輯器會自動適應各種螢幕尺寸，你可以在 iPhone、iPad、Android 手機、Chromebook，或任何有現代瀏覽器的裝置上撰寫和運行 C++。"
-            },
-            {
-                "question": "程式碼會自動儲存嗎？",
-                "answer": "會。你的程式碼、測資和設定會自動儲存在瀏覽器的本機儲存空間，下次回來時都還在。不過這些資料只存在這台裝置的這個瀏覽器上，重要的程式碼請另外備份。"
-            },
-            {
-                "question": "可以把程式碼分享給別人嗎？",
-                "answer": "可以。點選「分享」就會產生一個連結，內容包含你的程式碼、測資、輸入和輸出。任何人打開連結，看到的都會跟你看到的一模一樣，很適合用來求助或講解解法。"
-            },
-            {
-                "question": "如何用 C++ Here 線上執行 C++ 程式？",
-                "answer": "打開編輯器，撰寫或貼上程式碼，在測資中填入輸入，然後按 Ctrl + Enter（macOS 為 ⌘ + Enter）。程式碼會被編譯成 WebAssembly，幾秒內輸出就會顯示在測資旁邊。"
-            },
-            {
-                "question": "可以自動從 Codeforces 或 AtCoder 匯入測資嗎？",
-                "answer": "瀏覽器擴充功能即將推出，只要一鍵，就能從 Codeforces、AtCoder、CSES 等超過 100 個競賽程式平台匯入範例測資。"
-            },
-            {
-                "question": "為什麼 C++ Here 比其他線上 C++ 編譯器快？",
-                "answer": "大多數線上編譯器會在共用的伺服器上執行你的程式，你得排隊等待。C++ Here 只在伺服器上編譯，再於你自己的裝置上執行 WebAssembly 程式，所以執行速度不受伺服器負載影響。最近的編譯結果也會被快取，再次運行相同的程式碼時會跳過編譯。"
-            },
-            {
-                "question": "在 C++ Here 上執行程式安全嗎？",
-                "answer": "安全。編譯在隔離、一次性且無法連網的 Docker 容器中進行，之後程式在瀏覽器的 WebAssembly 沙盒中執行，無法存取你的檔案或系統。Cloudflare Turnstile 則負責阻擋機器人。"
-            },
-            {
-                "question": "如何格式化 C++ 程式碼？",
-                "answer": "按 Shift + Alt + F（macOS 為 Shift + Option + F）即可用 clang-format 格式化程式碼。你可以在設定中選擇 LLVM、Google、Chromium、Mozilla、WebKit、Microsoft 或 GNU 格式化風格，並調整 Tab 寬度。"
-            },
-            {
-                "question": "C++ Here 使用哪個編譯器？",
-                "answer": "C++ Here 使用 Emscripten 編譯你的程式碼。Emscripten 以 Clang 和 LLVM 為基礎，並使用 libc++ 標準函式庫，編譯結果是在瀏覽器中執行的 WebAssembly 程式。"
-            },
-            {
-                "question": "介面支援哪些語言？",
-                "answer": "C++ Here 目前支援英文和繁體中文，更多語言即將推出。任何人都可以到 Crowdin 協助翻譯。"
-            },
-            {
-                "question": "C++ Here 是什麼？",
-                "answer": "C++ Here 是一個免費、開源的線上 C++ 編譯器與編輯器，專為競賽程式設計打造。你可以在瀏覽器中撰寫 C++、編譯成 WebAssembly，並用自己的測資運行，同時內建錯誤高亮、程式碼格式化和自動補全。"
+            "project": {
+                "title": "關於專案",
+                "list": {
+                    "free": {
+                        "question": "C++ Here 是免費的嗎？",
+                        "answer": "是的。C++ Here 完全免費，沒有廣告、沒有付費方案，也沒有功能限制。完整原始碼以 MIT 授權公開在 GitHub 上。"
+                    },
+                    "languages": {
+                        "question": "介面支援哪些語言？",
+                        "answer": "C++ Here 目前支援英文和繁體中文，更多語言即將推出。任何人都可以到 Crowdin 協助翻譯。"
+                    },
+                    "feedback": {
+                        "question": "發現問題或有新點子，要去哪裡說？",
+                        "answer": "歡迎到 GitHub 開一個 issue。如果是問題回報，附上程式碼、輸入和瀏覽器版本，我們會更快找到原因。也歡迎送 Pull Request。不會寫程式也能幫忙，翻譯都在 Crowdin 上進行。"
+                    }
+                }
             }
-        ]
+        }
     },
     "footer": {
         "mitLicensed": "MIT 授權",

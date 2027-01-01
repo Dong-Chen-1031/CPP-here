@@ -1,24 +1,22 @@
 export type StatFormat = "count" | "bytes";
 
-function compact(n: number, unit: number, suffix: string): string {
-    return (n / unit).toFixed(1).replace(/\.0$/, "") + suffix;
+/** 9215 -> "9,215" */
+function formatCount(n: number): string {
+    return Math.round(n).toLocaleString("en-US");
 }
 
-export function formatCount(n: number | undefined): string {
-    if (n === undefined) return "-";
-    if (n >= 1_000_000) return compact(n, 1_000_000, "M+");
-    if (n >= 1_000) return compact(n, 1_000, "K+");
-    return String(Math.round(n));
-}
-
-export function formatBytes(bytes: number | undefined): string {
-    if (bytes === undefined) return "-";
-    if (bytes >= 1_073_741_824) return compact(bytes, 1_073_741_824, " GB+");
-    if (bytes >= 1_048_576) return compact(bytes, 1_048_576, " MB+");
-    if (bytes >= 1_024) return compact(bytes, 1_024, " KB+");
-    return Math.round(bytes) + " B";
+/** 1509669706 -> "1.41 GB" */
+function formatBytes(bytes: number): string {
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let unit = 0;
+    while (bytes >= 1024 && unit < units.length - 1) {
+        bytes /= 1024;
+        unit++;
+    }
+    return `${+bytes.toFixed(bytes < 10 ? 2 : 1)} ${units[unit]}`;
 }
 
 export function formatStat(format: StatFormat, n: number | undefined) {
+    if (n === undefined) return "-";
     return format === "bytes" ? formatBytes(n) : formatCount(n);
 }

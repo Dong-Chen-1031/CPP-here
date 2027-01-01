@@ -1,38 +1,70 @@
 ---
 import Hr from "@/components/landing/hr.astro";
-import { FaqAccordion } from "@/components/landing/faq";
+import { PUBLIC_GITHUB_LINK } from "astro:env/client";
+import { Faq, type FaqGroup } from "@/components/landing/faq";
+import { getPosts, postPath, splitId } from "@/lib/blog";
+import type { getTranslation } from "@/lib/langList";
 import { jsonLd } from "@/lib/utils";
 
 interface Props {
     lang?: string;
-    t?: Record<string, any>;
+    t: ReturnType<typeof getTranslation>["faq"];
 }
 
-const { t } = Astro.props as Props;
+const { lang, t } = Astro.props;
 
-const faqs: { question: string; answer: string }[] = t?.list ?? [];
+const posts = await getPosts(lang);
+const toPost = (slug: string) => {
+    const post = posts.find((p) => splitId(p).slug === slug);
+    return post && { label: post.data.title, href: postPath(post) };
+};
+const links: Record<string, FaqGroup["list"][number]["link"]> = {
+    import: toPost("browser-extension"),
+    completion: toPost("in-browser-clangd"),
+    faster: toPost("in-browser-clang-and-privacy-mode"),
+    unsupported: toPost("in-browser-clang-and-privacy-mode"),
+    privacy: toPost("in-browser-clang-and-privacy-mode"),
+    free: { label: "GitHub", href: PUBLIC_GITHUB_LINK },
+    languages: {
+        label: "Crowdin",
+        href: "https://crowdin.com/project/cpp-here",
+    },
+    feedback: { label: "GitHub Issues", href: `${PUBLIC_GITHUB_LINK}/issues` },
+};
+
+const groups: FaqGroup[] = Object.entries(t.groups).map(([id, group]) => ({
+    id,
+    title: group.title,
+    list: Object.entries(group.list).map(([id, item]) => ({
+        id,
+        ...item,
+        link: links[id],
+    })),
+}));
 
 // Google stopped showing FAQ rich results in 2026, but Bing and AI search
 // still read FAQPage markup.
 const faqSchema = jsonLd({
     "@type": "FAQPage",
-    mainEntity: faqs.map((faq) => ({
-        "@type": "Question",
-        name: faq.question,
-        acceptedAnswer: { "@type": "Answer", text: faq.answer },
-    })),
+    mainEntity: groups
+        .flatMap((group) => group.list)
+        .map((faq) => ({
+            "@type": "Question",
+            name: faq.question,
+            acceptedAnswer: { "@type": "Answer", text: faq.answer },
+        })),
 });
 ---
 
 <section class="px-6 md:px-20 py-24 w-full relative">
     <Hr />
     <div class="max-w-3xl mx-auto text-center mb-16">
-        {t?.label && (
+        {/* t?.label && (
             <p class="text-xs uppercase tracking-[0.25em] text-muted-foreground mb-4">
                 <span class="mr-1 tracking-widest">//</span>
                 {t?.label}
             </p>
-        )}
+        ) */}
         <h2
             class="text-[min(3rem,9vw)] leading-[1.05] font-bold text-balance align-top"
             data-fit
@@ -48,7 +80,7 @@ const faqSchema = jsonLd({
         </h2>
     </div>
 
-    <FaqAccordion client:load faqs={faqs} />
+    <Faq client:visible groups={groups} label={t.label} />
 
     <script type="application/ld+json" is:inline set:html={faqSchema}></script>
 </section>

@@ -1,0 +1,18 @@
+---
+import { ArrowRightIcon } from "@lucide/astro";
+import type { HTMLAttributes } from "astro/types";
+import { cn } from "@/lib/utils";
+
+const { class: className, ...props } = Astro.props as HTMLAttributes<"a">;
+---
+
+<a
+    class={cn(
+        "group/link inline-flex items-center gap-1.5 text-sm underline-offset-4 hover:underline",
+        className,
+    )}
+    {...props}
+>
+    <slot />
+    <ArrowRightIcon class="size-4 transition-transform group-hover/link:translate-x-0.5" />
+</a>
