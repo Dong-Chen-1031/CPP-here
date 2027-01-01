@@ -19,7 +19,11 @@ import { runModeStore, runStatusStore } from "@/store/atom";
 
 import { handleRun, handleRunAll, stopBuild, stopRun } from "@/service/run";
 import { buildingWithStore, prepareBuild } from "@/service/build";
-import { browserCompilerProgressStore } from "@/service/browserBuild";
+import { browserCompilerBytesStore } from "@/service/browserBuild";
+import {
+    DownloadFill,
+    useDownloadProgress,
+} from "@/components/compilerDownload";
 
 import Tip from "@/components/ui/tips";
 import { cn, commandKeyIcon } from "@/lib/utils";
@@ -96,10 +100,13 @@ export function RunButton({
         undefined,
     ) as React.RefObject<HTMLDivElement>;
     const buildingWith = useAtomValue(buildingWithStore);
-    const downloadProgress = useAtomValue(browserCompilerProgressStore);
+    const download = useDownloadProgress(
+        browserCompilerBytesStore,
+        runStatus === "building" && !!buildingWith?.downloading,
+    );
     // Only once a server build waits for Turnstile; pressing stops it.
     const verifying = runStatus === "building" && !!buildingWith?.verifying;
-    const downloading = runStatus === "building" && !!buildingWith?.downloading;
+    const downloading = runStatus === "building" && download.showing;
     const { t } = useTranslation(["editor"]);
     const [hasLoaded, setHasLoaded] = React.useState(false);
 
@@ -154,12 +161,9 @@ export function RunButton({
                     }}
                 >
                     {downloading && (
-                        <div
-                            aria-hidden
-                            className="absolute inset-y-0 left-0 bg-primary/15 transition-[width] duration-300"
-                            style={{
-                                width: `${Math.max(0, downloadProgress)}%`,
-                            }}
+                        <DownloadFill
+                            progress={download.eased}
+                            className="absolute inset-0 bg-primary/15"
                         />
                     )}
                     <AnimatePresence mode="popLayout" initial={hasLoaded}>
@@ -185,7 +189,7 @@ export function RunButton({
                                     data-run-btn-text
                                 >
                                     {t("headerActions.downloadingCompiler", {
-                                        progress: Math.max(0, downloadProgress),
+                                        progress: download.percent,
                                     })}
                                 </span>
                             </MotionButtonLabel>

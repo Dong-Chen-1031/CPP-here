@@ -36,6 +36,7 @@ export async function readToolchainInputs() {
             "prepare-toolchain.mjs",
             "toolchain-worker.mjs",
             "toolchain-id.mjs",
+            "zstd.mjs",
         ].map((name) => read(path.join(frontend, "scripts", name))),
     );
     const hash = crypto

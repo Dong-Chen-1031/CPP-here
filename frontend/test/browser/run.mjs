@@ -27,7 +27,7 @@ const server = await createServer({
     // first run and reloads the page mid-test.
     optimizeDeps: {
         entries: ["test/browser/index.html"],
-        include: ["@bjorn3/browser_wasi_shim"],
+        include: ["@bjorn3/browser_wasi_shim", "zstddec/stream"],
     },
     root: frontend,
     publicDir: path.join(frontend, "public"),

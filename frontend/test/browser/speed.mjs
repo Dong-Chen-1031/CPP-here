@@ -20,7 +20,7 @@ const server = await createServer({
     configFile: false,
     optimizeDeps: {
         entries: ["test/browser/index.html"],
-        include: ["@bjorn3/browser_wasi_shim"],
+        include: ["@bjorn3/browser_wasi_shim", "zstddec/stream"],
     },
     root: frontend,
     publicDir: path.join(frontend, "public"),

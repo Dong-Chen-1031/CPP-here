@@ -13,7 +13,11 @@ const server = await createServer({
     configFile: false,
     optimizeDeps: {
         entries: ["test/browser/integration.html"],
-        include: ["@uiw/react-codemirror", "@bjorn3/browser_wasi_shim"],
+        include: [
+            "@uiw/react-codemirror",
+            "@bjorn3/browser_wasi_shim",
+            "zstddec/stream",
+        ],
     },
     root,
     plugins: [

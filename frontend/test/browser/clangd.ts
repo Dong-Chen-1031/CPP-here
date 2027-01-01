@@ -1,5 +1,5 @@
 // The editor's language service on clangd end to end: a CodeMirror editor,
-// the LSP client and clangd.worker.ts on the downloaded compiler's headers.
+// the LSP client and clangd.worker.ts on what clangd downloads by itself.
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import {
@@ -10,10 +10,14 @@ import {
 } from "@codemirror/lsp-client";
 import { cpp } from "../../src/lib/cppLanguage";
 import { CLANGD_ID } from "../../src/compiler/config";
+import { getDefaultStore } from "jotai";
 import {
-    downloadBrowserCompiler,
+    CLANGD_FILE,
+    clangdBase,
+    createTransfer,
+    downloadPackages,
     toolchainBase,
-} from "../../src/service/browserBuild";
+} from "../../src/service/packages";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const URI = "file:///main.cpp";
@@ -31,8 +35,16 @@ async function waitFor<T>(get: () => T | undefined, ms = 60_000) {
 (window as any).clangd = async () => {
     const result: Record<string, unknown> = { clangdId: CLANGD_ID };
     if (!CLANGD_ID) throw Error("Built without clangd.wasm");
-    if (!(await downloadBrowserCompiler("settings")))
-        throw Error("Download failed");
+    const transfer = createTransfer();
+    await downloadPackages(["clangd"], transfer);
+    const stored: string[] = [];
+    for (const name of await caches.keys())
+        for (const request of await (await caches.open(name)).keys())
+            stored.push(request.url.split("/").pop()!);
+    result.download = {
+        total: getDefaultStore().get(transfer.bytesStore).total,
+        stored: stored.sort(),
+    };
     const worker = new Worker(
         new URL("../../src/compiler/clangd.worker.ts", import.meta.url),
         { type: "module" },
@@ -50,10 +62,7 @@ async function waitFor<T>(get: () => T | undefined, ms = 60_000) {
         subscribe: (h) => handlers.add(h),
         unsubscribe: (h) => handlers.delete(h),
     };
-    const clangd = new URL(
-        `/clangd/${CLANGD_ID}/clangd.wasm.gz.bin`,
-        location.origin,
-    ).href;
+    const clangd = clangdBase() + CLANGD_FILE;
     let started = performance.now();
     const client = new LSPClient({
         rootUri: "file:///",

@@ -72,6 +72,7 @@ import {
 } from "@/components/ui/select";
 import { CppVersionSelect } from "@/components/header/cppVersionSelect";
 import { BetaBadge } from "@/components/BetaBadge";
+import { megabytes, useDownloadProgress } from "@/components/compilerDownload";
 import {
     browserCompilerAvailableStore,
     deviceCanCompile,
@@ -86,6 +87,7 @@ import {
     downloadLanguageServiceAnyway,
     languageFeaturesOnStore,
     languageServiceAvailableStore,
+    languageServiceBytesStore,
     languageServiceStatusStore,
     retryLanguageService,
 } from "@/service/languageService";
@@ -356,7 +358,10 @@ function InlineAction({
 function LanguageFeaturesStatus() {
     const { t } = useTranslation("editor");
     const status = useAtomValue(languageServiceStatusStore);
-    const compilerProgress = useAtomValue(browserCompilerProgressStore);
+    const download = useDownloadProgress(
+        languageServiceBytesStore,
+        status.state === "downloading",
+    );
     const choice = useAtomValue(languageFeaturesStore);
     const key = "settings.languageFeaturesStatus";
     switch (status.state) {
@@ -365,49 +370,25 @@ function LanguageFeaturesStatus() {
             return choice === null && !deviceCanCompile()
                 ? t(`${key}.slowDevice`)
                 : null;
-        case "needsCompiler":
-            if (compilerProgress === NOT_DOWNLOADED)
-                return (
-                    <>
-                        {t(`${key}.needsCompiler`)}
-                        <InlineAction
-                            onClick={() => void startBrowserCompilerDownload()}
-                        >
-                            {t(`${key}.downloadCompiler`)}
-                        </InlineAction>
-                    </>
-                );
-            return (
-                <span className="tabular-nums">
-                    {t(`${key}.compilerDownloading`, {
-                        progress: compilerProgress,
-                    })}
-                </span>
-            );
-        case "saveData":
+        case "waiting":
             return (
                 <>
-                    {t(`${key}.saveData`)}
+                    {t(`${key}.waiting`)}
                     <InlineAction onClick={downloadLanguageServiceAnyway}>
                         {t(`${key}.download`)}
                     </InlineAction>
                 </>
             );
         case "downloading":
+            // Fetched by another download.
+            if (!download.total) return t(`${key}.starting`);
             return (
                 <span className="tabular-nums">
-                    {status.total > 0
-                        ? t(`${key}.downloading`, {
-                              progress: Math.min(
-                                  99,
-                                  Math.floor(
-                                      (status.loaded * 100) / status.total,
-                                  ),
-                              ),
-                          })
-                        : t(`${key}.downloadingSize`, {
-                              size: (status.loaded / 2 ** 20).toFixed(1),
-                          })}
+                    {t(`${key}.downloading`, {
+                        progress: download.percent,
+                        loaded: megabytes(download.loaded),
+                        total: megabytes(download.total),
+                    })}
                 </span>
             );
         case "starting":

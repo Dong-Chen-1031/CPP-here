@@ -32,7 +32,7 @@ Open the settings in the [editor](/editor). Compiler has three modes:
 | In browser         | Always with In-Browser Clang.                                                                                                                                                       |
 | Server             | Always on our server.                                                                                                                                                               |
 
-The first time you use it, you need to download the compiler, which is about 26 MB. It's then kept in your browser's Cache Storage, so reloading the page or coming back tomorrow doesn't download it again. In Auto mode on a fast connection that isn't mobile data, the editor downloads it in the background, so it's ready when you need it.
+The first time you use it, you need to download the compiler, which is about 17 MB. It's then kept in your browser's Cache Storage, so reloading the page or coming back tomorrow doesn't download it again. Unless you chose Server, on a capable device with a fast connection that isn't mobile data, the editor downloads it in the background shortly after the page loads, so it's ready when you need it.
 
 ## Making it fast
 
@@ -44,7 +44,7 @@ So we did two things.
 
 Headers compile to the same thing every time, so there's no need to parse them again and again. Clang can compile them once and save the result as a precompiled header (PCH):
 
-- Code that starts with `#include <bits/stdc++.h>` uses a PCH we prepare for each C++ standard. It's downloaded the first time you use that standard (about 12.8 MB for C++17).
+- Code that starts with `#include <bits/stdc++.h>` uses a PCH we prepare for each C++ standard. It's downloaded the first time you use that standard (about 10 MB for C++17).
 - For other code, In-Browser Clang makes a PCH of the `#include` lines your code starts with, right in your browser, and keeps it for the builds that follow.
 
 Code that starts with a `#define` or anything else gets no PCH, since that could change what a header means. We also checked that a program built with a PCH is identical, byte for byte, to one built without.

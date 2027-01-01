@@ -13,6 +13,11 @@ export const LINK_FLAGS = toolchain.linkFlags;
 export const TOOLCHAIN_ASSETS = toolchain.assets;
 export const LOCAL_WORKER_MARKER = "cpp-here:wasi-worker:v1";
 
+// As scripts/zstd.mjs names them.
+export const COMPRESSED_SUFFIX = ".zst.bin";
+export const pchFile = (std: string) =>
+    std.replaceAll("+", "x") + ".pch" + COMPRESSED_SUFFIX;
+
 // From the clangdId Vite plugin (scripts/clangd.mjs); "" without clangd.wasm.
 declare const __CLANGD_ID__: string;
 export const CLANGD_ID = typeof __CLANGD_ID__ === "string" ? __CLANGD_ID__ : "";

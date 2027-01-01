@@ -95,10 +95,9 @@ const t = getTranslation().reset;
                     await registration.unregister();
             if (typeof caches !== "undefined")
                 for (const name of await caches.keys())
-                    if (name.startsWith("cpp-here-offline:"))
-                        await caches.delete(name);
+                    if (name.startsWith("cpp-here-")) await caches.delete(name);
         } catch (e) {
-            errors.push(`Service worker: ${e}`);
+            errors.push(`Service worker or Cache Storage: ${e}`);
         }
 
         return errors;

@@ -1,12 +1,8 @@
 import { atom, getDefaultStore } from "jotai";
 import i18next from "i18next";
-import { LOCAL_WORKER_MARKER, TOOLCHAIN_ID } from "../compiler/config";
+import { LOCAL_WORKER_MARKER, pchFile } from "../compiler/config";
 import { leadingIncludes, startsWithStdcxx } from "../compiler/pchRule";
 import {
-    TOOLCHAIN_FILES,
-    cacheToolchainFile,
-    deleteOldToolchains,
-    isToolchainCached,
     isToolchainFileCached,
     openToolchainCache,
     toolchainCacheSupported,
@@ -14,6 +10,13 @@ import {
 import type { BuildResult } from "./build";
 import { createBuildCache } from "./buildCache";
 import { failedBuild as failed } from "./buildResult";
+import {
+    createTransfer,
+    downloadPackages,
+    packagesDownloaded,
+    readManifest,
+    toolchainBase,
+} from "./packages";
 import { reportBuild } from "./statsReport";
 import { track, truncate } from "@/lib/productEvents";
 
@@ -27,6 +30,20 @@ export const DOWNLOADED = 101;
 export const browserCompilerProgressStore = atom(NOT_DOWNLOADED);
 
 const store = getDefaultStore();
+
+// While true, the progress store follows the transfer.
+let toolchainInTransfer = false;
+// The toolchain and a build's PCH: one download.
+const transfer = createTransfer(({ loaded, total }) => {
+    if (toolchainInTransfer)
+        store.set(
+            browserCompilerProgressStore,
+            total ? Math.min(100, Math.floor((loaded * 100) / total)) : 0,
+        );
+});
+
+/** Bytes of the current download. */
+export const browserCompilerBytesStore = transfer.bytesStore;
 
 let worker: Worker | undefined;
 // What the worker has ready: "toolchain" once it has compiled something,
@@ -51,26 +68,15 @@ const cache = createBuildCache();
 /** What started a download, reported to PostHog. */
 export type DownloadTrigger = "build" | "background" | "settings";
 
-export function toolchainBase() {
-    return new URL(
-        import.meta.env.BASE_URL + "toolchain/" + TOOLCHAIN_ID + "/",
-        location.origin,
-    ).href;
-}
-
 export function browserCompilerSupported(): boolean {
-    return (
-        typeof Worker === "function" &&
-        typeof WebAssembly === "object" &&
-        typeof DecompressionStream === "function"
-    );
+    return typeof Worker === "function" && typeof WebAssembly === "object";
 }
 
 export async function isBrowserCompilerDownloaded(): Promise<boolean> {
     const progress = store.get(browserCompilerProgressStore);
     if (progress === DOWNLOADED) return true;
     if (progress !== NOT_DOWNLOADED) return false;
-    const cached = await isToolchainCached(toolchainBase()).catch(() => false);
+    const cached = await packagesDownloaded(["compiler"]).catch(() => false);
     // A download may have started in the meantime.
     if (cached && store.get(browserCompilerProgressStore) === NOT_DOWNLOADED)
         store.set(browserCompilerProgressStore, DOWNLOADED);
@@ -81,96 +87,32 @@ export async function isBrowserCompilerDownloaded(): Promise<boolean> {
 export function downloadBrowserCompiler(
     trigger: DownloadTrigger = "build",
 ): Promise<boolean> {
+    transfer.reset();
     download ??= (async () => {
         store.set(browserCompilerProgressStore, 0);
+        toolchainInTransfer = true;
         const started = performance.now();
-        let bytes = 0;
-        let fileCount = 0;
-        // One failed file ends the others, which would otherwise keep
-        // reporting progress over the reset below.
-        const abort = new AbortController();
+        const counts = { bytes: 0, files: 0 };
         try {
-            const base = toolchainBase();
-            const cache = await openToolchainCache();
-            await deleteOldToolchains();
-            const pending = await Promise.all(
-                TOOLCHAIN_FILES.map(async (name) => {
-                    const url = base + name;
-                    if (await cache?.match(url)) return null;
-                    const response = await fetch(url, {
-                        signal: abort.signal,
-                    });
-                    if (!response.ok || !response.body)
-                        throw new Error(
-                            `Toolchain download failed (${response.status}): ${url}`,
-                        );
-                    const size = Number(response.headers.get("Content-Length"));
-                    return { url, response, size };
-                }),
-            );
-            const files = pending.filter((file) => file !== null);
-            fileCount = files.length;
-            // Without every size, count finished files instead of bytes.
-            const bySize = files.every((file) => file.size > 0);
-            const total = bySize
-                ? files.reduce((sum, file) => sum + file.size, 0)
-                : files.length;
-            let done = 0;
-            const report = () =>
-                !abort.signal.aborted &&
-                store.set(
-                    browserCompilerProgressStore,
-                    total ? Math.min(100, Math.floor((done * 100) / total)) : 0,
-                );
-            await Promise.all(
-                files.map(async ({ url, response }) => {
-                    const chunks: Uint8Array<ArrayBuffer>[] = [];
-                    const reader = response.body!.getReader();
-                    for (;;) {
-                        const { done: end, value } = await reader.read();
-                        if (end) break;
-                        chunks.push(value);
-                        bytes += value.byteLength;
-                        if (bySize) {
-                            done += value.byteLength;
-                            report();
-                        }
-                    }
-                    if (!bySize) {
-                        done++;
-                        report();
-                    }
-                    await cache?.put(
-                        url,
-                        new Response(new Blob(chunks), {
-                            headers: {
-                                "Content-Type":
-                                    response.headers.get("Content-Type") ??
-                                    "application/octet-stream",
-                            },
-                        }),
-                    );
-                }),
-            );
+            await downloadPackages(["compiler"], transfer, { counts });
+            toolchainInTransfer = false;
             store.set(browserCompilerProgressStore, DOWNLOADED);
             track("browser_compiler_download_finished", {
                 success: true,
                 trigger,
                 duration_ms: Math.round(performance.now() - started),
-                bytes,
-                files: fileCount,
+                ...counts,
             });
             return true;
         } catch (error) {
-            abort.abort();
             console.error("In-browser compiler download failed:", error);
+            toolchainInTransfer = false;
             store.set(browserCompilerProgressStore, NOT_DOWNLOADED);
             track("browser_compiler_download_finished", {
                 success: false,
                 trigger,
                 duration_ms: Math.round(performance.now() - started),
-                bytes,
-                files: fileCount,
+                ...counts,
                 error: truncate(String(error)),
             });
             return false;
@@ -179,6 +121,104 @@ export function downloadBrowserCompiler(
         }
     })();
     return download;
+}
+
+const pchUrl = (std: string) => toolchainBase() + pchFile(std);
+
+// As long as the worker gets for a job.
+const PCH_DOWNLOAD_TIMEOUT_MS = 180_000;
+// How long a build waits for a PCH download before the worker fetches it.
+const PCH_WAIT_MS = 15_000;
+
+/** Downloads `std`'s PCH; false on failure. */
+function fetchPch(std: string): Promise<boolean> {
+    const url = pchUrl(std);
+    const pending = pchDownloads.get(url);
+    if (pending) return pending;
+    const job: Promise<boolean> = (async () => {
+        // Nowhere to keep it: the worker fetches.
+        if (!(await openToolchainCache())) return false;
+        if (await isToolchainFileCached(url)) return true;
+        const { pch = [] } = await readManifest(toolchainBase());
+        if (!pch.includes(std)) return false;
+        const abort = new AbortController();
+        const timer = setTimeout(() => abort.abort(), PCH_DOWNLOAD_TIMEOUT_MS);
+        try {
+            await downloadPackages([`pch:${std}`], transfer, {
+                signal: abort.signal,
+            });
+            return true;
+        } finally {
+            clearTimeout(timer);
+        }
+    })()
+        .catch((error) => {
+            console.warn("In-browser compiler PCH download failed:", error);
+            return false;
+        })
+        .finally(() => {
+            if (pchDownloads.get(url) === job) pchDownloads.delete(url);
+        });
+    pchDownloads.set(url, job);
+    return job;
+}
+
+/** Whether a build would first download `std`'s PCH. */
+async function missesPch(source: string, std: string): Promise<boolean> {
+    if (!startsWithStdcxx(source) || navigator.onLine === false) return false;
+    if (!(await openToolchainCache())) return false;
+    if (await isToolchainFileCached(pchUrl(std))) return false;
+    const manifest = await readManifest(toolchainBase()).catch(() => undefined);
+    return !!manifest?.pch?.includes(std);
+}
+
+/** Whether a build has anything to download. */
+export async function browserBuildDownloads(
+    source: string,
+    std: string,
+): Promise<boolean> {
+    if (!browserCompilerSupported()) return false;
+    return !(await isBrowserCompilerDownloaded()) || missesPch(source, std);
+}
+
+/** Downloads the compiler and the build's PCH; false without the compiler. */
+export async function downloadForBrowserBuild(
+    source: string,
+    std: string,
+): Promise<boolean> {
+    transfer.reset();
+    const pch = startsWithStdcxx(source) ? fetchPch(std) : undefined;
+    const compiler =
+        (await isBrowserCompilerDownloaded()) ||
+        (await downloadBrowserCompiler("build"));
+    // A failed compiler does not wait for the PCH.
+    if (compiler && pch && !stalled.has(pch)) await whileMoving(pch);
+    return compiler;
+}
+
+// PCH downloads no build waits for again: the worker fetches.
+const stalled = new WeakSet<Promise<boolean>>();
+
+/** Waits for a PCH download, at most PCH_WAIT_MS without a byte. */
+function whileMoving(pch: Promise<boolean>) {
+    return new Promise<void>((resolve) => {
+        let timer: ReturnType<typeof setTimeout>;
+        const done = () => {
+            clearTimeout(timer);
+            unsubscribe();
+            resolve();
+        };
+        const moved = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                stalled.add(pch);
+                done();
+            }, PCH_WAIT_MS);
+        };
+        const unsubscribe = store.sub(browserCompilerBytesStore, moved);
+        moved();
+        pch.then(done, done);
+    });
 }
 
 const cancelledBuild = (): BuildResult => ({
@@ -248,13 +288,6 @@ export function warmBrowserCompiler(
     });
 }
 
-const pchUrl = (std: string) => toolchainBase() + std + ".pch.gz.bin";
-
-// As long as the worker gets for a job.
-const PCH_DOWNLOAD_TIMEOUT_MS = 180_000;
-// How long a build waits for a PCH download before the worker fetches it.
-const PCH_WAIT_MS = 15_000;
-
 function preparePch(
     std: string,
     source: string,
@@ -269,26 +302,15 @@ function preparePch(
         return isBrowserCompilerDownloaded()
             .then((downloaded) => downloaded && isToolchainFileCached(url))
             .catch(() => false);
-    const job: Promise<boolean> = isBrowserCompilerDownloaded()
-        .then(
-            (downloaded) =>
-                downloaded && cacheToolchainFile(url, PCH_DOWNLOAD_TIMEOUT_MS),
-        )
-        .catch((error) => {
-            console.warn("In-browser compiler PCH download failed:", error);
-            return false;
-        })
-        .finally(() => {
-            if (pchDownloads.get(url) === job) pchDownloads.delete(url);
-        });
-    pchDownloads.set(url, job);
-    return job;
+    return isBrowserCompilerDownloaded()
+        .then((downloaded) => downloaded && fetchPch(std))
+        .catch(() => false);
 }
 
 /** Waits for the PCH download of `std`, if any, at most PCH_WAIT_MS. */
 function waitForPchDownload(std: string) {
     const pending = pchDownloads.get(pchUrl(std));
-    if (!pending) return;
+    if (!pending || stalled.has(pending)) return;
     return new Promise<void>((resolve) => {
         const done = () => {
             clearTimeout(timer);

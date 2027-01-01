@@ -3,14 +3,12 @@
 // one command at a time on the thread that calls it.
 //
 //   { job: "helper", helperSource }      -> memory-helpers.o
-//   { job: "pch", std, helper, out, ... } -> <out>/<std>.pch.gz.bin, smoke-tested
-import zlib from "node:zlib";
+//   { job: "pch", std, helper, out, ... } -> <out>/<std>.pch.zst.bin, smoke-tested
 import fs from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 import { parentPort, workerData } from "node:worker_threads";
+import { pchFile, zstd } from "./zstd.mjs";
 
-const gzip = promisify(zlib.gzip);
 const { bundle, config, header } = workerData;
 const log = (...message) => parentPort.postMessage({ log: message });
 
@@ -98,10 +96,7 @@ if (workerData.job === "helper") {
         throw Error(
             `PCH smoke test for ${std} printed ${JSON.stringify(output)}`,
         );
-    await fs.writeFile(
-        path.join(out, std + ".pch.gz.bin"),
-        await gzip(pch, { level: 9 }),
-    );
+    await fs.writeFile(path.join(out, pchFile(std)), await zstd(pch));
     log(step, "PCH", pch.length, "bytes");
     parentPort.postMessage({ result: null });
 

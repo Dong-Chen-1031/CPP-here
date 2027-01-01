@@ -41,7 +41,8 @@ export function useIsMobile() {
     const [isMobile, setIsMobile] = useState(false);
 
     useEffect(() => {
-        const mql = window.matchMedia("(max-width: 768px)");
+        // The exact opposite of Tailwind's md, or 768px hides both layouts
+        const mql = window.matchMedia("not all and (min-width: 48rem)");
         const handler = (e: { matches: boolean }) => setIsMobile(e.matches);
 
         // Set initial value inside useEffect

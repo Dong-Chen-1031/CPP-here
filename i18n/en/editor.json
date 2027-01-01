@@ -51,6 +51,7 @@
             "browser": "Compiling in your browser",
             "server": "Compiling on the server",
             "downloading": "Downloading the in-browser compiler: {{progress}}%",
+            "downloadSize": "{{loaded}} / {{total}} MB",
             "verifying": "Verifying before compiling on the server",
             "fallbackToBrowser": "The server could not be used, so your browser compiles the code instead.",
             "fallbackToServer": "The in-browser compiler could not be used, so the server compiles the code instead."
@@ -207,16 +208,12 @@
             "downloaded": "Downloaded."
         },
         "languageFeatures": "Errors and Completions",
-        "languageFeaturesDesc": "Checks your code and suggests completions as you type, with clangd on this device (a further 9 MB download after the in-browser compiler).",
+        "languageFeaturesDesc": "Checks your code and suggests completions as you type, with clangd on this device (a download of about 9 MB).",
         "languageFeaturesStatus": {
             "slowDevice": "Off by default on this device (fewer than 4 cores or 4 GB of memory). You can still turn it on.",
-            "needsCompiler": "Needs the in-browser compiler (about 17 MB).",
-            "downloadCompiler": "Download now",
-            "compilerDownloading": "Downloading the in-browser compiler: {{progress}}%. Starts when it is done.",
-            "saveData": "Data saver is on, so clangd (about 9 MB) is not downloaded automatically.",
+            "waiting": "On a slow or data-saving connection, clangd (about 9 MB) is not downloaded automatically.",
             "download": "Download now",
-            "downloading": "Downloading clangd: {{progress}}%.",
-            "downloadingSize": "Downloading clangd: {{size}} MB.",
+            "downloading": "Downloading clangd: {{progress}}% ({{loaded}} / {{total}} MB).",
             "starting": "Starting clangd…",
             "ready": "Running.",
             "failed": "clangd failed to load.",
