@@ -24,7 +24,7 @@ jobs:
     # for pull requests from here, and in the private repository on main (a
     # copy of the public one) and on Dependabot's branches.
     changes:
-        name: Changed areas
+        name: Calculate changed areas
         if: >-
             (github.event_name == 'pull_request' &&
             github.event.pull_request.head.repo.full_name != github.repository) ||
@@ -87,7 +87,7 @@ jobs:
                   exit $status
 
     backend:
-        name: Backend
+        name: Backend checks
         needs: changes
         if: needs.changes.outputs.backend == 'true'
         runs-on: ubuntu-latest
@@ -131,7 +131,7 @@ jobs:
                   python -c "import main"
 
     frontend:
-        name: Frontend
+        name: Frontend checks
         needs: changes
         if: needs.changes.outputs.frontend == 'true'
         runs-on: ubuntu-latest
@@ -155,7 +155,7 @@ jobs:
                   bunx astro check
 
     extension:
-        name: Extension
+        name: Extension checks
         needs: changes
         if: needs.changes.outputs.extension == 'true'
         runs-on: ubuntu-latest
@@ -260,7 +260,7 @@ jobs:
             cancel-in-progress: true
 
     site:
-        name: Site
+        name: Build site
         needs: [changes, clangd]
         if: >-
             !cancelled() && needs.changes.outputs.frontend == 'true' &&
