@@ -1,7 +1,8 @@
 # Pictures and their scripts
 
 When the look of the editor or the home page changes, run these in this order.
-Each script says at its top how to run it.
+Each script says at its top how to run it, except for the icons and banners:
+see [the extension's README](../extensions/README.md#development).
 
 The site that they take pictures of needs `PUBLIC_SHARE=true`, or the share button
 is missing.

@@ -173,7 +173,7 @@ export function StoryStage({
     const [paused, setPaused] = useState(false);
     const [section, setSection] = useState(HERO);
     const root = useRef<HTMLDivElement>(null);
-    const { scene, ended, ready, offline, play, skip } = useDemo(
+    const { scene, ended, ready, failed, offline, play, skip } = useDemo(
         demo.url,
         0,
         visible && !paused,
@@ -373,12 +373,13 @@ export function StoryStage({
                     </Button>
                     <PlayButton
                         ended={ended && section !== HERO}
-                        paused={paused}
+                        paused={paused || failed}
                         labels={controls}
                         onClick={() => {
-                            if (paused) {
+                            if (paused || failed) {
                                 setPaused(false);
-                                if (ended && section !== HERO) play(scene);
+                                if (failed || (ended && section !== HERO))
+                                    play(scene);
                             } else if (ended && section !== HERO) play(scene);
                             else setPaused(true);
                         }}
@@ -417,7 +418,7 @@ export function DemoSlot({
     const near = useInView(ref, { margin: "400px 0px", once: true });
     const [paused, setPaused] = useState(false);
     const root = useRef<HTMLDivElement>(null);
-    const { ended, ready, offline, crop, play } = useDemo(
+    const { ended, ready, failed, offline, crop, play } = useDemo(
         demo.url,
         scene,
         visible && !paused,
@@ -460,10 +461,15 @@ export function DemoSlot({
             >
                 <PlayButton
                     ended={ended && !loop}
-                    paused={paused || (!!loop && ended && !looping)}
+                    paused={paused || failed || (!!loop && ended && !looping)}
                     labels={controls}
                     variant={loop === "tile" ? "ghost" : "outline"}
                     onClick={() => {
+                        if (failed) {
+                            setPaused(false);
+                            play(scene, looping);
+                            return;
+                        }
                         const replay = ended && (paused || !looping);
                         if (replay) play(scene);
                         setPaused(!replay && !paused);

@@ -28,12 +28,21 @@ export async function recordMobile(browser, options) {
         .getByText(e("headerActions.runTestCases"))
         .locator("visible=true")
         .first();
-    const compiled = () =>
-        page
+    const judged = async (passed) => {
+        await page
             .getByText(e("output.compiler.browser"))
             .first()
-            .waitFor({ timeout: 3000 })
-            .then(() => page.locator(".output-card").nth(2).waitFor());
+            .waitFor({ timeout: 3000 });
+        await page
+            .locator(".output-card.success")
+            .nth(passed - 1)
+            .waitFor();
+        if (passed < TESTS.length)
+            await page
+                .locator(".output-card.fail")
+                .nth(TESTS.length - passed - 1)
+                .waitFor();
+    };
 
     await editor.setUp({ fontSize: 13 });
 
@@ -76,7 +85,7 @@ export async function recordMobile(browser, options) {
 
     await scene("compile", async () => {
         await click(run);
-        await compiled();
+        await judged(2);
         await wait(2200);
     });
 
@@ -98,7 +107,7 @@ export async function recordMobile(browser, options) {
         await wait(500);
         await page.keyboard.press("Escape");
         await click(run);
-        await compiled();
+        await judged(3);
         await wait(2200);
     });
 
@@ -123,7 +132,7 @@ export async function recordMobile(browser, options) {
         await wait(400);
         await page.keyboard.press("Escape");
         await click(run);
-        await compiled();
+        await judged(3);
         await wait(1800);
     });
 

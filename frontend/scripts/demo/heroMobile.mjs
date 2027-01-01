@@ -49,7 +49,7 @@ export async function recordHeroMobile(browser, options) {
                 .locator("visible=true")
                 .first(),
         );
-        await page.locator(".output-card").nth(2).waitFor();
+        await page.locator(".output-card.success").nth(2).waitFor();
         await wait(3200);
     });
     await editor.save();

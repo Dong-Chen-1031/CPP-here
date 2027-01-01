@@ -45,7 +45,7 @@
         "write": {
             "step": "Write",
             "heading": "Catch syntax errors as you type",
-            "description": "C++ Here comes with a built-in LSP that runs right in your browser. It gives you useful suggestions as you type, and underlines a missing semicolon before you anything compiles.",
+            "description": "C++ Here comes with a built-in LSP that runs right in your browser. It gives you useful suggestions as you type, and underlines a missing semicolon before anything compiles.",
             "link": "How clangd got into the browser"
         },
         "compile": {

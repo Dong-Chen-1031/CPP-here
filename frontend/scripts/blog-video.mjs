@@ -170,6 +170,8 @@ async function film(browser, file, folder) {
             `duration ${(until - Math.max(time, start)).toFixed(4)}`,
         );
     }
+    // Or ffmpeg drops the last duration.
+    list.push(list.at(-2));
     const frameList = path.join(folder, "frames.txt");
     await fs.writeFile(frameList, list.join("\n"));
     execFileSync("ffmpeg", [

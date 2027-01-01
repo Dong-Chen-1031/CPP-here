@@ -23,6 +23,7 @@ export function useDemo(
     });
     const [demo, setDemo] = useState<Player>();
     const [offline, setOffline] = useState(false);
+    const [failed, setFailed] = useState(false);
     const loading = useRef(false);
     /** Whether the player shows what `at` says. */
     const there = useRef(false);
@@ -33,9 +34,12 @@ export function useDemo(
             setAt({ scene, ended, looping });
             if (loading.current || !root.current) return;
             loading.current = true;
-            load(url, root.current, scene).then(setDemo, (error) =>
-                console.warn("The demo could not be loaded:", error),
-            );
+            setFailed(false);
+            load(url, root.current, scene).then(setDemo, (error) => {
+                console.warn("The demo could not be loaded:", error);
+                loading.current = false;
+                setFailed(true);
+            });
         },
         [url, root],
     );
@@ -114,6 +118,7 @@ export function useDemo(
         scene: at.scene,
         ended: at.ended,
         ready: !!demo,
+        failed,
         crop: demo?.scenes[at.scene].crop,
         offline,
         play,

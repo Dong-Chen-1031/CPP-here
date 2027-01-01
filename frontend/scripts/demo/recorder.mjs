@@ -11,6 +11,8 @@ const recorder = path.join(
     "record.umd.min.cjs",
 );
 
+const CLANGD_MS = 180_000;
+
 export const TEMPLATE =
     "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    \n}\n";
 
@@ -294,7 +296,10 @@ export async function openEditor(browser, options) {
         await page.keyboard.press("Control+Home");
         for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
         await page.keyboard.press("End");
+        const deadline = Date.now() + CLANGD_MS;
         for (let ready = false; !ready;) {
+            if (Date.now() > deadline)
+                throw new Error("clangd gave no suggestions");
             await page.keyboard.type("vec", { delay: 60 });
             ready = await suggestion.waitFor({ timeout: 2500 }).then(
                 () => true,
