@@ -45,8 +45,9 @@ npm run pin-builder
 git rev-parse --short=12 HEAD:builder/docker   # the same hash, after committing
 ```
 
-Every branch builds and tests the image, but only `main` pushes it, before the
-backend image that pins it.
+Every branch builds, tests and pushes the image, before the backend image that
+pins it. A branch with an open pull request also gets a `pr-<number>` tag, and
+`main` moves `latest`.
 A `tree-<hash>` tag is written once and never moved: a later run with the same
 `builder/docker` (a change to the tests or this README, a re-run) tags the
 existing image instead of its own rebuild, because the backend's build cache

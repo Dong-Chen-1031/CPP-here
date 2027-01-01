@@ -21,7 +21,29 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                part: [cases, cases-includes-pch, warmup-and-flow]
+                include:
+                    # The PCH rule must match the builder's.
+                    - part: cases
+                      run: |
+                          node test/browser/pch-rule.mjs
+                          node test/browser/run.mjs
+
+                    # The same cases with a PCH made in the browser of each
+                    # one's own includes, which the editor's warm-up gives code
+                    # that does not start with bits/stdc++.h. Cases without
+                    # such includes are left out.
+                    - part: cases-includes-pch
+                      run: INCLUDES_PCH=1 node test/browser/run.mjs
+
+                    # Timings (one round only needs to show that a warm-up
+                    # helps), the build and run flow, and the compile worker
+                    # loaded from a production bundle.
+                    - part: warmup-and-flow
+                      run: |
+                          ROUNDS=1 node test/browser/warmup.mjs
+                          node test/browser/integration.mjs
+                          node test/browser/build.mjs
+                          node test/browser/bundled.mjs
         steps:
             - name: Checkout
               uses: actions/checkout@v4
@@ -40,42 +62,9 @@ jobs:
               working-directory: frontend
               run: bunx playwright install --with-deps chromium
 
-            - name: PCH rule matches the builder
-              if: matrix.part == 'cases'
+            - name: Test
               working-directory: frontend
-              run: node test/browser/pch-rule.mjs
-
-            - name: Regression cases
-              if: matrix.part == 'cases'
-              working-directory: frontend
-              run: node test/browser/run.mjs
-
-            # The same cases with a PCH made in the browser of each one's own
-            # includes, which the editor's warm-up gives code that does not
-            # start with bits/stdc++.h. Cases without such includes are left
-            # out: they would repeat the step above.
-            - name: Regression cases, includes precompiled
-              if: matrix.part == 'cases-includes-pch'
-              working-directory: frontend
-              run: INCLUDES_PCH=1 node test/browser/run.mjs
-
-            # One round of the timings: they only need to show that a warm-up
-            # helps, by a wide margin
-            - name: Warm-up and PCHs of includes
-              if: matrix.part == 'warmup-and-flow'
-              working-directory: frontend
-              run: ROUNDS=1 node test/browser/warmup.mjs
-
-            - name: Run flow integration
-              if: matrix.part == 'warmup-and-flow'
-              working-directory: frontend
-              run: node test/browser/integration.mjs
-
-            # The compile worker loaded from a production bundle, with a PCH
-            - name: Bundled smoke
-              if: matrix.part == 'warmup-and-flow'
-              working-directory: frontend
-              run: node test/browser/build.mjs && node test/browser/bundled.mjs
+              run: ${{ matrix.run }}
 
             - name: Upload results
               if: always()

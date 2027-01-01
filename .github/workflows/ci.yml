@@ -210,12 +210,13 @@ jobs:
             name: builder
             image: safe-cpp2wasm
             context: builder/docker
-            file: builder/docker/Dockerfile
+            file: builder/docker/dockerfile
             test: builder/test/regression/run.sh
             tree-tag: true
         permissions:
             contents: read
             packages: write
+            pull-requests: read
         concurrency:
             group: builder-image-${{ github.ref }}
             cancel-in-progress: true
@@ -235,6 +236,7 @@ jobs:
         permissions:
             contents: read
             packages: write
+            pull-requests: read
         concurrency:
             group: backend-image-${{ github.ref }}
             cancel-in-progress: true
@@ -252,6 +254,7 @@ jobs:
         permissions:
             contents: read
             packages: write
+            pull-requests: read
         concurrency:
             group: frontend-image-${{ github.ref }}
             cancel-in-progress: true
