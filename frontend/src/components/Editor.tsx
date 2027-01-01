@@ -6,7 +6,11 @@ import CodeMirror, {
 import { cpp } from "@/lib/cppLanguage";
 // import { oneDark } from "@codemirror/theme-one-dark";
 import { vscodeDarkInit } from "@uiw/codemirror-theme-vscode";
-import { editorTooltips, positionCompletionInfo } from "@/lib/editorTooltips";
+import {
+    editorTooltips,
+    MONO,
+    positionCompletionInfo,
+} from "@/lib/editorTooltips";
 import { EditorView, rectangularSelection } from "@codemirror/view";
 import {
     acceptCompletion,
@@ -64,6 +68,8 @@ const baseExtensions: Extension[] = [
     }),
     // Over the vscode theme's popups
     Prec.highest(editorTooltips),
+    // No ligatures, as in VS Code.
+    EditorView.theme({ ".cm-scroller": { fontVariantLigatures: "none" } }),
     EditorView.lineWrapping,
     // As in VS Code: Alt+click adds a cursor, Shift+Alt+drag selects a column.
     EditorView.clickAddsSelectionRange.of((e) => e.altKey && !e.shiftKey),
@@ -89,6 +95,7 @@ function getTheme(fontSize: number) {
         theme = vscodeDarkInit({
             settings: {
                 fontSize: `${fontSize}px`,
+                fontFamily: MONO,
                 background: "#1F1F1F",
                 gutterBackground: "#1F1F1F",
             },

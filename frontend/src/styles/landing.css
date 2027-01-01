@@ -1,33 +1,127 @@
+/* hidden would break sticky. */
 html {
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
-/* FAQ answers stay mounted (so they are in the HTML), so they animate by grid
-   rows instead of Radix's measured --radix-accordion-content-height. The
-   collapse keeps them visible until the animation ends. */
-@keyframes faq-open {
-    from {
-        grid-template-rows: 0fr;
-    }
-    to {
-        grid-template-rows: 1fr;
+@media (prefers-reduced-motion: no-preference) {
+    html:has(#story) {
+        scroll-behavior: smooth;
     }
 }
 
-@keyframes faq-close {
-    from {
-        grid-template-rows: 1fr;
-        visibility: visible;
-    }
-    to {
-        grid-template-rows: 0fr;
-        visibility: visible;
-    }
-}
-
-/* The headings' tight tracking and leading suit Latin display type. CJK glyphs
-   fill the whole em box, so they would touch and the lines nearly collide. */
+/* CJK glyphs fill the em box and would touch. */
 :is(:lang(zh), :lang(ja), :lang(ko)) :is(h1, h2, h3) {
     letter-spacing: normal;
     line-height: 1.25;
+}
+
+.faq-topics {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+    @media (width < 64rem) {
+        mask-image: linear-gradient(
+            to right,
+            transparent,
+            black 1.5rem calc(100% - 3rem),
+            transparent
+        );
+    }
+}
+
+@media (scripting: enabled) {
+    .faq-panel {
+        @media (prefers-reduced-motion: no-preference) {
+            transition:
+                translate 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+                opacity 0.25s ease-out,
+                visibility 0.35s;
+        }
+        &:not([data-side="0"]) {
+            position: absolute;
+            top: 0;
+            width: 100%;
+            visibility: hidden;
+        }
+        &[data-side="1"] {
+            translate: 100%;
+        }
+        &[data-side="-1"] {
+            translate: -100%;
+        }
+        @media (width >= 64rem) {
+            &:not([data-side="0"]) {
+                opacity: 0;
+            }
+            &[data-side="1"] {
+                translate: 0 2rem;
+            }
+            &[data-side="-1"] {
+                translate: 0 -2rem;
+            }
+        }
+    }
+}
+
+/* Answers stay mounted, and an animation would run whenever the topic is shown. */
+.faq-answer {
+    display: grid;
+    grid-template-rows: 1fr;
+    &[data-state="closed"] {
+        visibility: hidden;
+        grid-template-rows: 0fr;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        transition-property: grid-template-rows, visibility;
+        transition-timing-function: ease-out;
+        /* Radix sets it to 0s while it measures. */
+        transition-duration: 0.25s !important;
+    }
+}
+
+/* Without JS, with reduced motion and below 64rem, sections have their own windows. */
+.story-stage,
+.story-spacer {
+    display: none;
+}
+
+.story-window {
+    --story-width: min(70rem, 100% - 10rem);
+    width: var(--story-width);
+    margin-left: calc(var(--story-width) / -2);
+}
+
+/*.story-stage [data-recording] {
+    box-shadow:
+        0 -6px 30px oklch(1 0 0 / 0.12),
+        0 -8px 60px oklch(1 0 0 / 0.1);
+}*/
+
+@media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+    [data-story="live"] {
+        .story-stage {
+            display: block;
+        }
+        .story-spacer {
+            display: block;
+            /* The window at its hero size, plus its controls. */
+            height: calc(min(70rem, 100vw - 10rem) * 800 / 1080 + 6rem);
+        }
+        .story-slot {
+            display: none;
+        }
+        .story-section {
+            min-height: 100svh;
+        }
+    }
+}
+
+/* Break only at punctuation. */
+.story-copy h2:is(:lang(zh), :lang(ja)),
+.story-copy h2 + p:is(:lang(zh), :lang(ja)),
+.hero-tagline:is(:lang(zh), :lang(ja)) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
 }

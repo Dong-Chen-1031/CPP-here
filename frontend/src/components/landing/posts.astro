@@ -1,0 +1,63 @@
+---
+import ArrowLink from "@/components/landing/arrowLink.astro";
+import Hr from "@/components/landing/hr.astro";
+import { blogPath, formatDate, getPosts, postPath } from "@/lib/blog";
+import type { getTranslation } from "@/lib/langList";
+
+interface Props {
+    lang?: string;
+    t: ReturnType<typeof getTranslation>["posts"];
+}
+
+const { lang, t } = Astro.props;
+const posts = (await getPosts(lang)).slice(0, 3);
+---
+
+{posts.length > 0 && (
+    <section class="relative w-full px-6 py-24 md:px-20">
+        <Hr />
+        <div class="mx-auto mb-16 max-w-2xl text-center">
+            {/* <p class="mb-4 text-xs tracking-[0.25em] text-muted-foreground uppercase">
+                <span class="mr-1 tracking-widest">//</span>
+                {t.label}
+            </p> */}
+            <h2
+                class="align-top text-[min(3rem,7vw)] leading-[1.05] font-bold tracking-tighter text-balance"
+                data-fit
+                data-fit-min="22"
+                data-fit-max="48"
+                data-fit-vw="8"
+            >
+                {t.heading}
+                <br />
+                <span class="text-muted-foreground">{t.subheading}</span>
+            </h2>
+        </div>
+        <ul class="mx-auto grid max-w-7xl gap-4 lg:grid-cols-3">
+            {posts.map((post) => (
+                <li>
+                    <a
+                        href={postPath(post)}
+                        class="flex h-full flex-col rounded-xl border border-foreground/10 p-6 transition-colors duration-300 hover:border-foreground/25 hover:bg-foreground/4 md:p-8"
+                    >
+                        <time
+                            datetime={post.data.pubDate.toISOString()}
+                            class="text-sm text-muted-foreground"
+                        >
+                            {formatDate(post.data.pubDate, lang)}
+                        </time>
+                        <h3 class="mt-3 text-lg font-semibold tracking-tight">
+                            {post.data.title}
+                        </h3>
+                        <p class="mt-3 line-clamp-4 text-sm leading-relaxed text-muted-foreground">
+                            {post.data.description}
+                        </p>
+                    </a>
+                </li>
+            ))}
+        </ul>
+        <p class="mt-8 text-center">
+            <ArrowLink href={blogPath(lang)}>{t.all}</ArrowLink>
+        </p>
+    </section>
+)}

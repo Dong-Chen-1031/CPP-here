@@ -139,7 +139,7 @@ html {
        add the fallback stacks. Use them as font-jetbrains / font-quattro. */
     --font-jetbrains:
         var(--font-jetbrains-mono), "Consolas", "Liberation Mono", ui-monospace,
-        monospace;
+        "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", monospace;
     --font-quattro:
         var(--font-ia-writer-quattro), "PingFang TC", "Microsoft JhengHei",
         "Noto Sans TC", sans-serif;

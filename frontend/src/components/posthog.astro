@@ -5,6 +5,7 @@
         PUBLIC_POSTHOG_HOST,
         PUBLIC_POSTHOG_PROJECT_TOKEN,
     } from "astro:env/client";
+    import { painted } from "@/lib/painted";
     import { PRIVACY_MODE_LEFT_KEY, privacyMode } from "@/lib/privacy";
 
     // Loaded when idle to keep it off the LCP path; until then a stub queues events.
@@ -91,8 +92,5 @@
         }
     }
 
-    if (!disabled) {
-        if (document.readyState === "complete") whenIdle();
-        else window.addEventListener("load", whenIdle, { once: true });
-    }
+    if (!disabled) void painted.then(whenIdle);
 </script>

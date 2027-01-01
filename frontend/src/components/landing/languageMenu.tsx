@@ -25,7 +25,7 @@ export function LanguageMenu({
                     size="icon-sm"
                     aria-label={label}
                     title={label}
-                    className="mr-3 hover:bg-primary/80"
+                    className="mr-3 hover:bg-primary/80 max-[25rem]:mr-1.5"
                 >
                     <LanguagesIcon />
                 </Button>

@@ -11,9 +11,10 @@ import { projectRoot } from './utils';
 //   <language>-<n>-<slide>.png      1280x800, the size the Chrome Web Store asks for
 //   <language>-<n>-<slide>@2x.png   2560x1600, for the places that take a larger image
 //
-// The editor parts are real screenshots of a running C++ Here editor, so start one first
-// (`bun run dev` in frontend/) and pass its URL if it isn't the default:
+// The editor parts are real screenshots of a running C++ Here editor, so start one first, with the
+// sharing features that the public one has, and pass its URL if it isn't the default:
 //
+//   PUBLIC_SHARE=true bun run dev        (in frontend/)
 //   npm run generate-screenshots -- [editor URL]
 //
 // For each language, the script opens the editor with the solution in scripts/screenshots/solution.cpp,
@@ -147,8 +148,8 @@ const editorShots = {
   // Slide 1 puts the editor next to a problem page, so it is a narrow window. Its right column is
   // widened to what it is in a full-size window, so the test case names still fit.
   imported: { viewport: { width: 820, height: 760 }, displayWidth: 680, sideWidth: 388, run: false },
-  // Slide 2 is a full-size editor after running every test case
-  ran: { viewport: { width: 1280, height: 760 }, displayWidth: 1008, run: true },
+  // Slide 2 is a full-size editor after running every test case. The panels' titles fit at this width.
+  ran: { viewport: { width: 1280, height: 760 }, displayWidth: 1008, sideWidth: 440, run: true },
 } satisfies Record<string, EditorShot>;
 
 type EditorShotName = keyof typeof editorShots;
@@ -242,7 +243,8 @@ async function openEditor(
   // network stack, since intercepting requests turns off the cache and made runs stall now and then.
   const devtools = await page.createCDPSession();
   await devtools.send('Network.enable');
-  await devtools.send('Network.setBlockedURLs', { urls: ['*posthog-js*'] });
+  // Turnstile's error would be in the picture.
+  await devtools.send('Network.setBlockedURLs', { urls: ['*posthog-js*', '*challenges.cloudflare.com*'] });
 
   const code = fs.readFileSync(path.join(screenshotsDir, 'solution.cpp'), 'utf8');
   await page.evaluateOnNewDocument(
@@ -272,6 +274,9 @@ async function openEditor(
   await page.waitForFunction(() => (window as { eventListenerLoaded?: boolean }).eventListenerLoaded === true, {
     timeout: 60_000,
   });
+  if (!(await page.$('svg.lucide-share-2'))) {
+    throw new Error('The editor has no share button: start it with PUBLIC_SHARE=true');
+  }
   // Astro's dev toolbar
   await page.addStyleTag({ content: 'astro-dev-toolbar { display: none !important; }' });
   return page;
