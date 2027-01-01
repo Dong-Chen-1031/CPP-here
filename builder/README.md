@@ -32,7 +32,7 @@ build.sh               # Compile a local file with the image
 
 ## Tags
 
-CI ([`.github/workflows/builder-docker.yml`](../.github/workflows/builder-docker.yml))
+CI ([`.github/workflows/docker-image.yml`](../.github/workflows/docker-image.yml))
 tags every image with `tree-<hash>`, the git tree hash of `builder/docker`.
 The hash is known before merging, so a pull request that changes the image
 pins the new tag in `backend/services/build.py` and `docker/**/docker-compose.yml`
@@ -45,9 +45,9 @@ npm run pin-builder
 git rev-parse --short=12 HEAD:builder/docker   # the same hash, after committing
 ```
 
-The image is pushed for `main` and for pull requests from this repository
-(not forks), so a pull request's backend image can pull the builder tag it
-pins; pull requests also get a `pr-<number>` tag, and `main` moves `latest`.
+Every branch builds, tests and pushes the image, before the backend image that
+pins it. A branch with an open pull request also gets a `pr-<number>` tag, and
+`main` moves `latest`.
 A `tree-<hash>` tag is written once and never moved: a later run with the same
 `builder/docker` (a change to the tests or this README, a re-run) tags the
 existing image instead of its own rebuild, because the backend's build cache

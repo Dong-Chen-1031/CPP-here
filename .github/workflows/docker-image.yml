@@ -1,0 +1,164 @@
+name: Docker image
+
+# Builds and tests an image on both platforms. The public repository's branches
+# publish it: main as latest, the others as pr-N. Called by ci.yml.
+on:
+    workflow_call:
+        inputs:
+            name:
+                type: string
+                required: true
+            image:
+                description: The image, under ghcr.io/dong-chen-1031
+                type: string
+                required: true
+            context:
+                type: string
+                default: .
+            file:
+                type: string
+                required: true
+            test:
+                description: A script that tests the image it is given
+                type: string
+                default: ""
+            tree-tag:
+                description: Also tag it with the git tree hash of the context
+                type: boolean
+                default: false
+
+permissions:
+    contents: read
+
+env:
+    IMAGE: ghcr.io/dong-chen-1031/${{ inputs.image }}
+    PUBLISH: ${{ github.repository == 'Dong-Chen-1031/CPP-here' && github.event_name != 'pull_request' }}
+
+jobs:
+    build:
+        name: Build (${{ matrix.arch }})
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - arch: amd64
+                      runner: ubuntu-latest
+                    - arch: arm64
+                      runner: ubuntu-24.04-arm
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 60
+        permissions:
+            contents: read
+            packages: write
+        outputs:
+            amd64: ${{ matrix.arch == 'amd64' && steps.push.outputs.digest || '' }}
+            arm64: ${{ matrix.arch == 'arm64' && steps.push.outputs.digest || '' }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Set up Docker Buildx
+              uses: docker/setup-buildx-action@v3
+              with:
+                  cleanup: false
+
+            - name: Build
+              uses: docker/build-push-action@v6
+              with:
+                  context: ${{ inputs.context }}
+                  file: ${{ inputs.file }}
+                  platforms: linux/${{ matrix.arch }}
+                  load: true
+                  tags: ${{ inputs.name }}:test
+                  cache-from: type=gha,scope=${{ inputs.name }}-linux/${{ matrix.arch }}
+                  cache-to: type=gha,mode=max,scope=${{ inputs.name }}-linux/${{ matrix.arch }}
+
+            - name: Test
+              if: inputs.test != ''
+              run: ${{ inputs.test }} ${{ inputs.name }}:test
+
+            - name: Log in to GitHub Container Registry
+              if: env.PUBLISH == 'true'
+              uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ github.token }}
+
+            # Same inputs as the test build, so every layer comes from the cache
+            - name: Push by digest
+              if: env.PUBLISH == 'true'
+              id: push
+              uses: docker/build-push-action@v6
+              with:
+                  context: ${{ inputs.context }}
+                  file: ${{ inputs.file }}
+                  platforms: linux/${{ matrix.arch }}
+                  outputs: type=image,name=${{ env.IMAGE }},push=true,push-by-digest=true,name-canonical=true
+                  labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+                  cache-from: type=gha,scope=${{ inputs.name }}-linux/${{ matrix.arch }}
+
+    publish:
+        name: Publish
+        needs: build
+        if: github.repository == 'Dong-Chen-1031/CPP-here' && github.event_name != 'pull_request'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        # Queued across branches, so none of them moves a tree tag.
+        concurrency:
+            group: publish-${{ inputs.image }}
+            queue: max
+        permissions:
+            contents: read
+            packages: write
+            pull-requests: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Log in to GitHub Container Registry
+              uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ github.token }}
+
+            - name: Set up Docker Buildx
+              uses: docker/setup-buildx-action@v3
+              with:
+                  cleanup: false
+
+            - name: Tag
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  AMD64: ${{ needs.build.outputs.amd64 }}
+                  ARM64: ${{ needs.build.outputs.arm64 }}
+                  CONTEXT: ${{ inputs.context }}
+                  TREE_TAG: ${{ inputs.tree-tag }}
+              run: |
+                  sources=("$IMAGE@$AMD64" "$IMAGE@$ARM64")
+                  tags=(-t "$IMAGE:sha-${GITHUB_SHA::7}")
+                  if [ "$GITHUB_REF" = refs/heads/main ]; then
+                      tags+=(-t "$IMAGE:latest")
+                  else
+                      prs=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" \
+                          -f head="$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[].number')
+                      for pr in $prs; do tags+=(-t "$IMAGE:pr-$pr"); done
+                  fi
+
+                  # The backend pins the tree tag and caches builds by it, so it
+                  # never moves to another image: an existing one is used again.
+                  if [ "$TREE_TAG" = true ]; then
+                      tree="$IMAGE:tree-$(git rev-parse --short=12 "HEAD:$CONTEXT")"
+                      if out=$(docker buildx imagetools inspect "$tree" 2>&1); then
+                          sources=("$tree")
+                      elif grep -qi 'not found' <<< "$out"; then
+                          tags+=(-t "$tree")
+                      else
+                          echo "$out" >&2
+                          exit 1
+                      fi
+                  fi
+
+                  docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+                  docker buildx imagetools inspect "$IMAGE:sha-${GITHUB_SHA::7}"

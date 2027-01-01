@@ -1,0 +1,20 @@
+name: Restore the toolchain
+description: Restores the in-browser compiler's toolchain from the cache, or saves the one the job builds
+
+# The id hashes every input of the toolchain, so prepare-toolchain.mjs has nothing to build after a hit.
+runs:
+    using: composite
+    steps:
+        - id: toolchain
+          shell: bash
+          working-directory: frontend
+          run: |
+              id=$(node --input-type=module -e '
+                  const { readToolchainInputs } = await import("./scripts/toolchain-id.mjs");
+                  console.log((await readToolchainInputs()).id);')
+              echo "id=$id" >> "$GITHUB_OUTPUT"
+
+        - uses: actions/cache@v4
+          with:
+              path: frontend/public/toolchain
+              key: browser-toolchain-${{ steps.toolchain.outputs.id }}

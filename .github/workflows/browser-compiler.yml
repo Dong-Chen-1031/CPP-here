@@ -1,50 +1,19 @@
 name: Browser Compiler Regression
 
 # Runs builder/test/regression's cases through the in-browser compiler, the
-# same cases builder-docker.yml runs through the server's. Auto mode switches
-# between the two without telling the user, so they must agree. Also runs the
-# build and run flow, and the production bundle, in a browser.
+# same cases the builder image's test runs through the server's. Auto mode
+# switches between the two without telling the user, so they must agree. Also
+# runs the build and run flow, and the production bundle, in a browser.
+# Called by ci.yml.
 on:
-    push:
-        branches:
-            - main
-        paths:
-            - "frontend/src/compiler/**"
-            # integration.mjs runs the whole build and run flow through these
-            - "frontend/src/service/**"
-            - "frontend/src/store/**"
-            - "frontend/src/config/runLimits.ts"
-            - "frontend/scripts/**"
-            - "frontend/test/browser/**"
-            - "builder/docker/inner/bits/**"
-            - "builder/docker/cpp-here-build"
-            - "builder/test/regression/**"
-            - "package.json"
-            - "bun.lock"
-            - ".github/workflows/browser-compiler.yml"
-    pull_request:
-        paths:
-            - "frontend/src/compiler/**"
-            # integration.mjs runs the whole build and run flow through these
-            - "frontend/src/service/**"
-            - "frontend/src/store/**"
-            - "frontend/src/config/runLimits.ts"
-            - "frontend/scripts/**"
-            - "frontend/test/browser/**"
-            - "builder/docker/inner/bits/**"
-            - "builder/docker/cpp-here-build"
-            - "builder/test/regression/**"
-            - "package.json"
-            - "bun.lock"
-            - ".github/workflows/browser-compiler.yml"
-    workflow_dispatch:
+    workflow_call:
 
 permissions:
     contents: read
 
 jobs:
     regression:
-        name: In-browser compiler regression (${{ matrix.part }})
+        name: ${{ matrix.part }}
         runs-on: ubuntu-latest
         timeout-minutes: 45
         # Side by side, about a minute each. On a toolchain cache miss every
@@ -52,42 +21,38 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                part: [cases, cases-includes-pch, warmup-and-flow]
+                include:
+                    # The PCH rule must match the builder's.
+                    - part: cases
+                      run: |
+                          node test/browser/pch-rule.mjs
+                          node test/browser/run.mjs
+
+                    # The same cases with a PCH made in the browser of each
+                    # one's own includes, which the editor's warm-up gives code
+                    # that does not start with bits/stdc++.h. Cases without
+                    # such includes are left out.
+                    - part: cases-includes-pch
+                      run: INCLUDES_PCH=1 node test/browser/run.mjs
+
+                    # Timings (one round only needs to show that a warm-up
+                    # helps), the build and run flow, and the compile worker
+                    # loaded from a production bundle.
+                    - part: warmup-and-flow
+                      run: |
+                          ROUNDS=1 node test/browser/warmup.mjs
+                          node test/browser/integration.mjs
+                          node test/browser/build.mjs
+                          node test/browser/bundled.mjs
         steps:
             - name: Checkout
               uses: actions/checkout@v4
 
-            - name: Set up Bun
-              uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version: latest
+            - name: Set up
+              uses: ./.github/actions/setup
 
-            # The scripts need real Node: Bun's node:wasi ignores the stdout fd,
-            # so prepare-toolchain's PCH smoke test would fail.
-            - name: Set up Node
-              uses: actions/setup-node@v4
-              with:
-                  node-version: 24
-
-            - name: Install dependencies
-              run: bun install --frozen-lockfile
-
-            - name: Toolchain id
-              id: toolchain
-              working-directory: frontend
-              run: |
-                  id=$(node --input-type=module -e '
-                      const { readToolchainInputs } = await import("./scripts/toolchain-id.mjs");
-                      console.log((await readToolchainInputs()).id);')
-                  echo "id=$id" >> "$GITHUB_OUTPUT"
-
-            # The id hashes every input of the toolchain, so a hit is up to date
-            # and prepare-toolchain skips its ~3 minutes.
-            - name: Cache toolchain
-              uses: actions/cache@v4
-              with:
-                  path: frontend/public/toolchain
-                  key: browser-toolchain-${{ steps.toolchain.outputs.id }}
+            - name: Restore the toolchain
+              uses: ./.github/actions/toolchain
 
             - name: Prepare toolchain
               working-directory: frontend
@@ -97,42 +62,9 @@ jobs:
               working-directory: frontend
               run: bunx playwright install --with-deps chromium
 
-            - name: PCH rule matches the builder
-              if: matrix.part == 'cases'
+            - name: Test
               working-directory: frontend
-              run: node test/browser/pch-rule.mjs
-
-            - name: Regression cases
-              if: matrix.part == 'cases'
-              working-directory: frontend
-              run: node test/browser/run.mjs
-
-            # The same cases with a PCH made in the browser of each one's own
-            # includes, which the editor's warm-up gives code that does not
-            # start with bits/stdc++.h. Cases without such includes are left
-            # out: they would repeat the step above.
-            - name: Regression cases, includes precompiled
-              if: matrix.part == 'cases-includes-pch'
-              working-directory: frontend
-              run: INCLUDES_PCH=1 node test/browser/run.mjs
-
-            # One round of the timings: they only need to show that a warm-up
-            # helps, by a wide margin
-            - name: Warm-up and PCHs of includes
-              if: matrix.part == 'warmup-and-flow'
-              working-directory: frontend
-              run: ROUNDS=1 node test/browser/warmup.mjs
-
-            - name: Run flow integration
-              if: matrix.part == 'warmup-and-flow'
-              working-directory: frontend
-              run: node test/browser/integration.mjs
-
-            # The compile worker loaded from a production bundle, with a PCH
-            - name: Bundled smoke
-              if: matrix.part == 'warmup-and-flow'
-              working-directory: frontend
-              run: node test/browser/build.mjs && node test/browser/bundled.mjs
+              run: ${{ matrix.run }}
 
             - name: Upload results
               if: always()

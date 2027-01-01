@@ -15,6 +15,7 @@ import { rehypeScrollTables } from "./scripts/rehype-scroll-tables.mjs";
 import { locales } from "./scripts/locales.mjs";
 import { codeBlocks } from "./scripts/code-blocks.mjs";
 import { serviceWorker } from "./scripts/service-worker.mjs";
+import { packageFonts } from "./scripts/package-fonts.mjs";
 import { fixContentHang } from "./scripts/fix-content-hang.mjs";
 import { posthogSourcemaps } from "./scripts/posthog-sourcemaps.mjs";
 
@@ -112,7 +113,8 @@ export default defineConfig({
     },
     fonts: [
         {
-            provider: fontProviders.fontsource(),
+            provider: packageFonts(),
+            options: { package: "jetbrains-mono" },
             name: "JetBrains Mono",
             cssVariable: "--font-jetbrains-mono",
             weights: ["100 800"],
@@ -128,7 +130,8 @@ export default defineConfig({
             fallbacks: [],
         },
         {
-            provider: fontProviders.fontsource(),
+            provider: packageFonts(),
+            options: { package: "inter" },
             name: "Inter",
             cssVariable: "--font-inter",
             weights: ["100 900"],

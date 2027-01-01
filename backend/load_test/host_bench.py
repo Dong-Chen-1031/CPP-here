@@ -593,7 +593,7 @@ async def main() -> int:
                 Panel(
                     f"{e.message}\n\n"
                     "這個後端映像檔 pin 的 builder tag 還沒推上 registry：builder 映像檔在"
-                    " main 或同 repo 的 PR 才會推送（builder-docker.yml），等那個 workflow"
+                    " main 才會推送（ci.yml 的 Builder image），等那個 workflow"
                     " 跑完再試；或在這台主機上自己 build：\n\n"
                     f"  docker build -t {B.BUILDER_IMAGE} \\\n"
                     "      https://github.com/Dong-Chen-1031/CPP-here.git#<分支>:builder/docker",

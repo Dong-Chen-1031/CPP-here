@@ -72,7 +72,7 @@
     //     TEST_JWT, BUILDER_NODE_ENDPOINT, BUILDER_NODE_KEY, JWT_EXPIRATION_SECONDS) are read
     //     at request time: `wrangler secret put` each one, and secrets survive deploys.
     //   - The PUBLIC_* values are inlined into the client bundle by `astro build`, so they
-    //     belong in the GitHub Actions variables that .github/workflows/deploy-frontend.yml
+    //     belong in the GitHub Actions variables that .github/workflows/build-site.yml
     //     builds with, not in the Worker's vars. Changing one does nothing until the next
     //     build. PRIVATE_BUILD_TIME_STATUS_URL goes there too.
     //   - The source map upload reads the GitHub Actions secret POSTHOG_PERSONAL_API_KEY and

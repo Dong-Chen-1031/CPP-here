@@ -19,26 +19,13 @@ jobs:
               uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
             - name: Enable auto-merge
-              if: steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch'
+              # The group in dependabot.yml holds only PostHog's minor and patch updates
+              if: steps.metadata.outputs.dependency-group == 'posthog'
               env:
                   # Not GITHUB_TOKEN: a merge by it starts no workflows, so nothing deploys.
                   GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
                   PR_ID: ${{ github.event.pull_request.node_id }}
-                  DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
               run: |
-                  # Only PostHog packages, even if dependabot.yml is widened later
-                  IFS=',' read -ra names <<< "$DEPENDENCY_NAMES"
-                  for name in "${names[@]}"; do
-                      name="${name// /}"
-                      case "$name" in
-                          posthog-js | @posthog/*) ;;
-                          *)
-                              echo "::notice::$name is not a PostHog package, so this PR is left for a manual merge"
-                              exit 0
-                              ;;
-                      esac
-                  done
-
                   # The GraphQL mutation, unlike `gh pr merge --auto`, never
                   # merges straight away: it fails when no required check is
                   # pending, so nothing merges before CI has passed.
@@ -48,3 +35,18 @@ jobs:
                       echo "::error::Could not turn on auto-merge. Check that \"Allow auto-merge\" is on, that main requires the \"All checks\" status check, and that the AUTO_MERGE_TOKEN secret (Dependabot) has not expired."
                       exit 1
                   fi
+
+    # The private repository gets these updates by syncing main.
+    close-private:
+        name: Close Dependabot PRs in the private repository
+        runs-on: ubuntu-latest
+        if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'Dong-Chen-1031/CPP-here.Private'
+        permissions:
+            contents: write
+            pull-requests: write
+        steps:
+            - name: Close
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR_URL: ${{ github.event.pull_request.html_url }}
+              run: gh pr close "$PR_URL" --delete-branch --comment "Updated in Dong-Chen-1031/CPP-here instead; main is synced from there."

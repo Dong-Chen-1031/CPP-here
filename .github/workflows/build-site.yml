@@ -1,0 +1,73 @@
+name: Build the site
+
+# Builds the site for Cloudflare and hands it to deploy-site.yml. Called by ci.yml.
+on:
+    workflow_call:
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        name: Build
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        # For its secrets and variables; deploy-site.yml records the deployment.
+        environment:
+            name: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+            deployment: false
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Set up
+              uses: ./.github/actions/setup
+
+            - name: Restore the toolchain
+              uses: ./.github/actions/toolchain
+
+            - name: Restore clangd.wasm
+              uses: actions/cache/restore@v4
+              with:
+                  path: clangd-wasm/clangd.wasm.gz
+                  key: tested-clangd-wasm-${{ hashFiles('clangd-wasm/build.sh', 'clangd-wasm/clangd-wasi.patch') }}
+                  fail-on-cache-miss: true
+
+            # Unset variables stay unset: PUBLIC_LOCAL_COMPILER="" means disabled.
+            - name: Build settings
+              env:
+                  VARS: ${{ toJSON(vars) }}
+              run: |
+                  node -e '
+                      const vars = JSON.parse(process.env.VARS);
+                      for (const [name, value] of Object.entries(vars))
+                          if (/^PUBLIC_|^PRIVATE_BUILD_TIME_STATUS_URL$/.test(name) && !/[\r\n]/.test(value))
+                              console.log(`${name}=${value}`);
+                  ' >> "$GITHUB_ENV"
+
+            # The root and frontend `build` scripts, minus the logo.
+            - name: Build
+              env:
+                  # Only production uploads source maps
+                  POSTHOG_PERSONAL_API_KEY: ${{ github.ref == 'refs/heads/main' && secrets.POSTHOG_PERSONAL_API_KEY || '' }}
+                  POSTHOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+                  POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+              run: |
+                  bun run copy-docker
+                  cd frontend
+                  bunx wrangler types
+                  node scripts/prepare-toolchain.mjs --if-enabled
+                  node scripts/clangd.mjs
+                  bun run astro build
+
+            - name: Upload the site
+              if: vars.CLOUDFLARE_ACCOUNT_ID != ''
+              uses: actions/upload-artifact@v4
+              with:
+                  name: site
+                  path: |
+                      frontend/dist
+                      frontend/.wrangler/deploy
+                  include-hidden-files: true
+                  if-no-files-found: error
+                  retention-days: 1
