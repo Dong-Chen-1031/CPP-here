@@ -39,7 +39,7 @@
         "import": {
             "step": "Import",
             "heading": "Every sample, one click away",
-            "description": "Click the browser extension on a problem page and all of its sample tests all fall right into your editor. Works with Codeforces, AtCoder, CSES and 100+ judges.",
+            "description": "Click the browser extension on a problem page and all of its sample tests fall right into your editor. Works with Codeforces, AtCoder, CSES and 100+ judges.",
             "link": "How the extension works"
         },
         "write": {
@@ -69,8 +69,8 @@
     },
     "wall": {
         "label": "And also",
-        "heading": "The rest of the toolbox",
-        "subheading": "for every contest",
+        "heading": "Everything you need",
+        "subheading": "all in one place",
         "format": {
             "title": "Tidy code in one click",
             "description": "clang-format runs in your browser too. Pick from seven styles, including Google, LLVM and Microsoft, or press Shift + Alt + F."

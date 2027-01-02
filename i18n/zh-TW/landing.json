@@ -69,8 +69,8 @@
     },
     "wall": {
         "label": "還有這些",
-        "heading": "解題會用到的",
-        "subheading": "都準備好了",
+        "heading": "你需要的一切",
+        "subheading": "都在這裡",
         "format": {
             "title": "一鍵整理程式碼",
             "description": "ClangFormat 也在你的瀏覽器裡執行。按下按鈕或 Shift + Alt + F 一鍵完成整理，Google、LLVM、Microsoft 等 7 種風格自由選擇。"
