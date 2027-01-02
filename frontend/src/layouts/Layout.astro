@@ -223,6 +223,11 @@ const ogLocale = htmlLang === "en" ? "en_US" : htmlLang.replace("-", "_");
     </script> */}
     </head>
     <body>
+        {/* iOS 26 blurs the top of the page unless an opaque fixed element sits there. */}
+        <div
+            aria-hidden="true"
+            class="pointer-events-none fixed inset-x-0 top-0 z-101 hidden h-[calc(4px+env(safe-area-inset-top))] bg-background supports-[-webkit-touch-callout:none]:block"
+        ></div>
         <main>
             <slot />
         </main>
